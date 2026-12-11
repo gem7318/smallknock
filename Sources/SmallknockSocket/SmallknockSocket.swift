@@ -6,13 +6,13 @@ public enum SmallknockSocket {
     public static let directory = NSHomeDirectory() + "/Library/Application Support/Smallknock"
     public static let path = directory + "/hook.sock"
 
-    /// Calls `body` with the socket's address, for `bind` or `connect`.
-    public static func withAddress<T>(_ body: (UnsafePointer<sockaddr>, socklen_t) -> T) -> T {
+    /// Calls `body` with the socket's address, for `bind` or `connect`. Tests pass a path of their own.
+    public static func withAddress<T>(path socketPath: String = path, _ body: (UnsafePointer<sockaddr>, socklen_t) -> T) -> T {
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         let capacity = MemoryLayout.size(ofValue: addr.sun_path)
         withUnsafeMutablePointer(to: &addr.sun_path) { pointer in
-            pointer.withMemoryRebound(to: CChar.self, capacity: capacity) { _ = strlcpy($0, path, capacity) }
+            pointer.withMemoryRebound(to: CChar.self, capacity: capacity) { _ = strlcpy($0, socketPath, capacity) }
         }
         return withUnsafePointer(to: &addr) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {

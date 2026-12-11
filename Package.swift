@@ -6,8 +6,15 @@ let package = Package(
     platforms: [.macOS(.v15)],
     targets: [
         .target(name: "SmallknockSocket"),
-        .executableTarget(name: "Smallknock", dependencies: ["SmallknockSocket"]),
+        // Hook inspection, hook installation and stored settings, shared by the app and the command line tool.
+        .target(name: "SmallknockShared"),
+        .target(name: "SmallknockCLI", dependencies: ["SmallknockShared", "SmallknockSocket"]),
+        .executableTarget(name: "Smallknock", dependencies: ["SmallknockSocket", "SmallknockShared"]),
         .executableTarget(name: "smallknock-hook", dependencies: ["SmallknockSocket"]),
-        .testTarget(name: "SmallknockTests", dependencies: ["Smallknock", "SmallknockSocket"]),
+        .executableTarget(name: "smallknock-cli", dependencies: ["SmallknockCLI"]),
+        .testTarget(
+            name: "SmallknockTests",
+            dependencies: ["Smallknock", "SmallknockSocket", "SmallknockShared", "SmallknockCLI"]
+        ),
     ]
 )

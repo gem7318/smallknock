@@ -1,5 +1,6 @@
 import Foundation
 @testable import Smallknock
+import SmallknockShared
 import Testing
 
 private final class RecordingConnection: AskConnection, @unchecked Sendable {

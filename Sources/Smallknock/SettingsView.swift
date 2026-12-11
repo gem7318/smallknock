@@ -545,7 +545,7 @@ private struct HookSettings: View {
             SettingsGroup(title: "Status", description: store.hookHealth.summary) {
                 SettingsRow(
                     title: "Check configuration",
-                    description: "After moving SmallKnock or changing Claude Code settings, run the hook installer again and check here."
+                    description: "After moving SmallKnock or changing Claude Code settings, run smallknock hooks install again and check here."
                 ) {
                     Button("Check Again") {
                         store.refreshHookHealth()

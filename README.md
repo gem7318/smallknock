@@ -13,18 +13,26 @@ You need macOS 15 or later and Xcode or the Swift 6 toolchain.
 git clone https://github.com/gem7318/smallknock.git
 cd smallknock
 bin/install-app.sh
-python3 bin/hook-settings.py
+~/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link
+smallknock hooks install
 ```
 
-The first builds the app into `~/Applications/SmallKnock.app` and opens it. The second adds its hooks
-to `~/.claude/settings.json`, keeping your other settings and a backup beside the file. To take the
+The first builds the app into `~/Applications/SmallKnock.app` and opens it. The second puts the
+`smallknock` command on your PATH (in `/usr/local/bin` if you can write there, otherwise in
+`~/.local/bin`, with a hint if that folder is not on your PATH). The third adds the app's hooks to
+`~/.claude/settings.json`, keeping your other settings and a backup beside the file. If you installed
+from the DMG, run the same two commands with `/Applications/SmallKnock.app` in the path. To take the
 hooks out again:
 
 ```bash
-python3 bin/hook-settings.py remove
+smallknock hooks remove
 ```
 
-Setup creates `~/.claude` when needed. Setup and removal preserve other commands in shared hook
+The command ships inside the app, so nothing else needs installing. It is the file
+`Contents/MacOS/smallknock-cli`, because macOS ignores letter case in file names and the app's own
+program is already called `Smallknock`; `link` gives it the name `smallknock` on your PATH.
+
+`smallknock hooks status` checks the same things as the Hooks page. Setup creates `~/.claude` when needed. Setup and removal preserve other commands in shared hook
 groups. Writes use an atomic replacement and keep the preceding changed file as a backup. The Hooks
 page checks the current app's executable, event matchers, timeout and asynchronous options. “Configured”
 describes that user settings file; it does not prove a live session connected, and project or managed
@@ -135,10 +143,18 @@ The app icon comes from `brand/app-icon-source.png`. To rebuild `Resources/AppIc
 ## From a shell
 
 ```bash
-~/Applications/SmallKnock.app/Contents/MacOS/smallknock-hook ctl list
+smallknock list
 ```
 
-`ctl answer <id> '{"<question text>":"<answer>"}'` answers one, the same as clicking. `ctl key <action>` does what a shortcut does: `silence`, `showAll`, `skip`, `next`, `dismiss`, `open`, `reply`, `back`, `preview`, `layout` (switch between portrait and landscape), `showKeys` (as if `⌃` were held), `expand` (toggle notification/card), `sortOrder` (reverse receipt-time order), `jump1` through `jump9` (select a question), `list` (open or close the menu bar list), `settings`, or an option number.
+`smallknock answer <id> '{"<question text>":"<answer>"}'` answers one, the same as clicking. For an
+ask with one question, `smallknock answer <id> 2` picks option 2, and a label or any other text
+answers with that. `smallknock key <action>` does what a shortcut does: `silence`, `showAll`, `skip`, `next`, `dismiss`, `open`, `reply`, `back`, `preview`, `layout` (switch between portrait and landscape), `showKeys` (as if `⌃` were held), `expand` (toggle notification/card), `sortOrder` (reverse receipt-time order), `jump1` through `jump9` (select a question), `list` (open or close the menu bar list), `settings`, or an option number. `smallknock open` and `smallknock settings` are shorthand for those two keys.
+
+`smallknock config list`, `config get <key>` and `config set <key> <value>` read and change the stored
+settings: `width` (320 to 960, or `default`), `max-height` (120 to 4000, or `none`), `layout`
+(`portrait` or `landscape`), `silenced`, `muted-apps` (bundle identifiers separated by commas),
+`shortcut-modifier` (`ctrl-opt`, `ctrl-opt-shift` or `ctrl-opt-cmd`) and `question-keys-use-control`.
+A running app applies the change at once. With the app closed, the setting is saved and applies the next time it starts.
 
 An answer must include exactly every question in that call, with a nonempty reply for each. An invalid
 answer or failed write keeps the question available. A successful answer reports `status: "sent"`
@@ -153,12 +169,11 @@ From this directory:
 ```bash
 swift build
 swift test
-python3 -m unittest discover -s Tests -p 'test_*.py' -v
 swiftformat --lint .
 ```
 
 The tests use isolated preferences, simulated hook connections and disposable settings files. They
-cover identity, event ordering, completeness, send failures, list selection, hook setup/inspection,
+cover identity, event ordering, completeness, send failures, list selection, hook setup/inspection, the command line tool,
 shortcut fallback, panel placement and login-item state. They do not replace a live Claude Code check
 of first-answer-wins behavior, reconnect across an app restart, global key conflicts, macOS approval,
 VoiceOver or multiple physical displays. Codex questions are not connected by this implementation.
@@ -173,7 +188,7 @@ It builds a universal app, signs it with the Developer ID Application certificat
 packs it in `dist/SmallKnock-<version>.dmg`, then notarizes and staples it. Notarization reads
 credentials saved once with `xcrun notarytool store-credentials smallknock`. `--unsigned` skips signing
 and notarization to check the packaging only. Someone who installs from the DMG into `/Applications`
-still runs `python3 bin/hook-settings.py`, which finds the app in either folder.
+runs `/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link` and then `smallknock hooks install`. The hook path comes from the program that is running, so either folder works.
 
 ## Licence
 

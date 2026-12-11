@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds SmallKnock and installs it to ~/Applications. Hooks are a separate step: bin/hook-settings.py.
+# Builds SmallKnock and installs it to ~/Applications. Hooks are a separate step: smallknock-cli hooks install.
 set -euo pipefail
 cd "${0:A:h}/.."
 APP="$HOME/Applications/SmallKnock.app"

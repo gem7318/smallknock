@@ -3,12 +3,12 @@ import Foundation
 
 /// Checks the user settings file, not whether a running session has connected. Project, managed and
 /// command-line settings can override this file, so configuration alone is never a connection check.
-enum HookHealth {
-    struct Requirement: Decodable, Equatable, Sendable {
-        let matcher: String?
-        let timeout: Double
-        let asynchronous: Bool?
-        let asyncRewake: Bool?
+public enum HookHealth {
+    public struct Requirement: Decodable, Equatable, Sendable {
+        public let matcher: String?
+        public let timeout: Double
+        public let asynchronous: Bool?
+        public let asyncRewake: Bool?
 
         enum CodingKeys: String, CodingKey {
             case matcher, timeout, asyncRewake
@@ -16,34 +16,44 @@ enum HookHealth {
         }
     }
 
-    struct EventStatus: Equatable, Identifiable, Sendable {
-        let event: String
-        let issue: String?
-        var id: String {
+    public struct EventStatus: Equatable, Identifiable, Sendable {
+        public let event: String
+        public let issue: String?
+        public init(event: String, issue: String?) {
+            self.event = event
+            self.issue = issue
+        }
+
+        public var id: String {
             event
         }
 
-        var isConfigured: Bool {
+        public var isConfigured: Bool {
             issue == nil
         }
     }
 
-    struct Report: Equatable, Sendable {
-        let statuses: [EventStatus]
-        let issue: String?
+    public struct Report: Equatable, Sendable {
+        public let statuses: [EventStatus]
+        public let issue: String?
 
-        var isConfigured: Bool {
+        public init(statuses: [EventStatus], issue: String?) {
+            self.statuses = statuses
+            self.issue = issue
+        }
+
+        public var isConfigured: Bool {
             issue == nil && !statuses.isEmpty && statuses.allSatisfy(\.isConfigured)
         }
 
-        var missingEvents: [String] {
+        public var missingEvents: [String] {
             if statuses.isEmpty {
                 return ["the hook list"]
             }
             return statuses.filter { !$0.isConfigured }.map(\.event)
         }
 
-        var summary: String {
+        public var summary: String {
             if isConfigured {
                 return "Configured"
             }
@@ -51,7 +61,7 @@ enum HookHealth {
         }
 
         /// Safe to copy: no paths, commands, session IDs, question text or other settings values.
-        var diagnosticText: String {
+        public var diagnosticText: String {
             var lines = ["Hook configuration: \(summary)", "Connection: not tested by this settings check"]
             if let issue {
                 lines.append(issue)
@@ -62,19 +72,26 @@ enum HookHealth {
         }
     }
 
-    /// Shared with bin/hook-settings.py, so installation and validation use the same requirements.
-    static let requirements: [String: Requirement] = {
+    /// Read from the app bundle. The command line tool reads the same file by path with `load(from:)`, so
+    /// installation and validation use the same requirements.
+    public static let requirements: [String: Requirement] = {
         guard let url = Bundle.main.url(forResource: "hook-events", withExtension: "json"),
               let data = try? Data(contentsOf: url)
         else { return [:] }
         return (try? JSONDecoder().decode([String: Requirement].self, from: data)) ?? [:]
     }()
 
-    static var events: [String] {
+    public static var events: [String] {
         requirements.keys.sorted()
     }
 
-    static func inspect(
+    /// Reads a hook-events.json file, or nil when it is missing or malformed.
+    public static func load(from path: String) -> [String: Requirement]? {
+        guard let data = FileManager.default.contents(atPath: path) else { return nil }
+        return try? JSONDecoder().decode([String: Requirement].self, from: data)
+    }
+
+    public static func inspect(
         settingsPath: String = NSHomeDirectory() + "/.claude/settings.json",
         hookPath: String = Bundle.main.bundlePath + "/Contents/MacOS/smallknock-hook",
         requirements: [String: Requirement] = HookHealth.requirements
@@ -179,7 +196,7 @@ enum HookHealth {
 
     /// Parses one literal shell word without executing it. Shell wrappers, extra arguments,
     /// expansions and operators cannot count as the configured hook executable.
-    static func directExecutable(_ command: String) -> String? {
+    public static func directExecutable(_ command: String) -> String? {
         let characters = Array(command.trimmingCharacters(in: .whitespacesAndNewlines))
         var result = ""
         var quote: Character?

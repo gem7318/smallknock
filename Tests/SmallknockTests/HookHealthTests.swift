@@ -1,5 +1,6 @@
 import Foundation
 @testable import Smallknock
+import SmallknockShared
 import XCTest
 
 final class HookHealthTests: XCTestCase {

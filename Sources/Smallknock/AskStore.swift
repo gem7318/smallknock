@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import SmallknockShared
 
 /// Every outstanding question on this Mac. A question stays here while the session still needs it,
 /// and leaves as soon as the session shows it moved on, whichever surface answered it.
@@ -313,6 +314,19 @@ final class AskStore {
         rememberedPanelWidth = width
         panelMaxHeight = height
         defaults.set(width, forKey: "panelWidth")
+        defaults.set(height, forKey: "panelMaxHeight")
+        changed()
+    }
+
+    /// Sets or clears the remembered width, as a shell `config set width` does.
+    func setPanelWidth(_ width: CGFloat?) {
+        rememberedPanelWidth = width
+        defaults.set(width, forKey: "panelWidth")
+        changed()
+    }
+
+    func setPanelMaxHeight(_ height: CGFloat?) {
+        panelMaxHeight = height
         defaults.set(height, forKey: "panelMaxHeight")
         changed()
     }
@@ -1148,8 +1162,70 @@ final class AskStore {
                     "blocked": ask.blocked,
                 ] },
             ])
+        case "config":
+            controlConfig(json, connection: connection)
         default:
-            connection.send(["ok": false, "error": "unknown command; use list, answer or key"])
+            connection.send(["ok": false, "error": "unknown command; use list, answer, key or config"])
+        }
+    }
+
+    /// What the app holds for a setting right now, in the shell tool's terms.
+    func configValue(_ key: ConfigKey) -> ConfigValue {
+        switch key {
+        case .width: .number(Double(panelWidth))
+        case .maxHeight: panelMaxHeight.map { .number(Double($0)) } ?? .unset
+        case .layout: .text(isLandscape ? "landscape" : "portrait")
+        case .silenced: .bool(silenced)
+        case .mutedApps: .list(mutedApps)
+        case .shortcutModifier: .text(shortcutModifier.id)
+        case .questionKeysUseControl: .bool(questionKeysUseControl)
+        }
+    }
+
+    /// Applies an already checked value through the same setters Settings uses, so it takes effect live.
+    func applyConfig(_ key: ConfigKey, _ value: ConfigValue) {
+        switch (key, value) {
+        case let (.width, .number(number)): setPanelWidth(CGFloat(number))
+        case (.width, .unset): setPanelWidth(nil)
+        case let (.maxHeight, .number(number)): setPanelMaxHeight(CGFloat(number))
+        case (.maxHeight, .unset): setPanelMaxHeight(nil)
+        case let (.layout, .text(text)):
+            if (text == "landscape") != isLandscape {
+                isLandscape = text == "landscape"
+            }
+        case let (.silenced, .bool(flag)): silenced = flag
+        case let (.mutedApps, .list(apps)): mutedApps = apps
+        case let (.shortcutModifier, .text(id)):
+            if let modifier = ShortcutModifier.all.first(where: { $0.id == id }) {
+                shortcutModifier = modifier
+            }
+        case let (.questionKeysUseControl, .bool(flag)): questionKeysUseControl = flag
+        default: break
+        }
+    }
+
+    private func controlConfig(_ json: [String: Any], connection: any AskConnection) {
+        switch json["op"] as? String {
+        case "list":
+            var values: [String: Any] = [:]
+            for key in ConfigKey.allCases {
+                values[key.rawValue] = key.json(configValue(key))
+            }
+            connection.send(["ok": true, "values": values])
+        case "set":
+            guard let key = (json["key"] as? String).flatMap(ConfigKey.init(rawValue:)) else {
+                connection.send(["ok": false, "error": "unknown setting; use \(ConfigKey.names)"])
+                return
+            }
+            do {
+                let value = try key.decode(json["value"])
+                applyConfig(key, value)
+                connection.send(["ok": true, "key": key.rawValue, "value": key.json(configValue(key))])
+            } catch {
+                connection.send(["ok": false, "error": "\(error)"])
+            }
+        default:
+            connection.send(["ok": false, "error": "config needs op list or set"])
         }
     }
 }

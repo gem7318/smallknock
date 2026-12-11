@@ -27,8 +27,9 @@ if $UNSIGNED; then
 else
     IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ {print $2; exit}')}"
     [[ -n "$IDENTITY" ]] || { echo "No Developer ID Application certificate in the keychain (or pass --unsigned)" >&2; exit 1; }
-    # Inside out: the hook binary first, then the app that contains it. Hardened runtime is required to notarize.
+    # Inside out: the helper binaries first, then the app that contains them. Hardened runtime is required to notarize.
     codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP/Contents/MacOS/smallknock-hook"
+    codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP/Contents/MacOS/smallknock-cli"
     codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP"
     codesign --verify --strict --deep "$APP"
 fi

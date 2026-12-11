@@ -1,5 +1,5 @@
 ---
-touches-paths: bin/hook-settings.py, Sources/smallknock-hook/main.swift, Sources/Smallknock/AskStore.swift
+touches-paths: Sources/SmallknockShared/HookSettings.swift, Sources/smallknock-hook/main.swift, Sources/Smallknock/AskStore.swift
 ---
 
 # Questions are held by a PermissionRequest hook so they stay in the chat

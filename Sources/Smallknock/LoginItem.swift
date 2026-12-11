@@ -3,14 +3,13 @@ import Observation
 import ServiceManagement
 
 enum LoginItemStatus: Equatable {
-    case enabled, disabled, requiresApproval, notFound, unknown
+    case enabled, disabled, requiresApproval, unknown
 
     var detail: String {
         switch self {
         case .enabled: "SmallKnock will open when you log in."
         case .disabled: "SmallKnock will not open when you log in."
         case .requiresApproval: "Allow SmallKnock in System Settings → General → Login Items."
-        case .notFound: "macOS could not find the installed app. Move SmallKnock to Applications and open it again."
         case .unknown: "macOS could not determine the login-item status. Check System Settings."
         }
     }
@@ -76,11 +75,16 @@ final class LoginItemController {
     }
 
     private static func systemStatus() -> LoginItemStatus {
-        switch SMAppService.mainApp.status {
+        status(for: SMAppService.mainApp.status)
+    }
+
+    /// macOS reports `.notFound` for an app that has never been registered, not only for a missing one, and
+    /// registering it then works. So it reads as off; a real failure surfaces when the switch is turned on.
+    static func status(for status: SMAppService.Status) -> LoginItemStatus {
+        switch status {
         case .enabled: .enabled
-        case .notRegistered: .disabled
+        case .notRegistered, .notFound: .disabled
         case .requiresApproval: .requiresApproval
-        case .notFound: .notFound
         @unknown default: .unknown
         }
     }

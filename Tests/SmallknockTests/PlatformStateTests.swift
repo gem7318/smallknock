@@ -1,4 +1,5 @@
 import Foundation
+import ServiceManagement
 @testable import Smallknock
 import Testing
 
@@ -130,10 +131,9 @@ struct ShortcutDisplayTests {
         #expect(controller.errorMessage?.contains("Could not disable Open at Login") == true)
     }
 
-    @Test func missingInstallationHasRecoveryDetail() {
-        let controller = LoginItemController(readStatus: { .notFound }, register: {}, unregister: {}, openSettings: {})
-        #expect(!controller.isRequested)
-        #expect(controller.status.detail.contains("Applications"))
+    @Test func neverRegisteredReadsAsOff() {
+        #expect(LoginItemController.status(for: .notFound) == .disabled)
+        #expect(LoginItemController.status(for: .notRegistered) == .disabled)
     }
 
     @Test func externalRecoveryClearsOldError() {

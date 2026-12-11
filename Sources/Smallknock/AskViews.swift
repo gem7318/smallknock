@@ -1305,6 +1305,16 @@ struct PanelContent: View {
         min((NSScreen.main?.visibleFrame.height ?? 800) * 0.85, store.panelMaxHeight ?? .infinity)
     }
 
+    /// The open card keeps the size you gave it, whatever the question, so it does not jump between
+    /// questions; a shorter question leaves room below and a longer one scrolls. Until you size it, and as
+    /// the small notification, it fits its content.
+    private var shownHeight: CGFloat {
+        if store.panelExpanded, let fixed = store.panelMaxHeight {
+            return min(fixed, (NSScreen.main?.visibleFrame.height ?? 800) * 0.95)
+        }
+        return min(contentHeight, maxHeight)
+    }
+
     var body: some View {
         let asks = store.panelAsks
         let current = store.panelCurrentID
@@ -1339,11 +1349,13 @@ struct PanelContent: View {
                 .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: store.panelExpanded)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     contentHeight = height
-                    onHeightChange(min(height, maxHeight))
+                    onHeightChange(shownHeight)
                 }
             }
             .scrollIndicators(.automatic)
-            .frame(width: store.panelWidth, height: min(contentHeight, maxHeight), alignment: .top)
+            .frame(width: store.panelWidth, height: shownHeight, alignment: .top)
+            .onChange(of: store.panelExpanded) { onHeightChange(shownHeight) }
+            .onChange(of: store.panelMaxHeight) { onHeightChange(shownHeight) }
             .modifier(PanelSurface())
             .onChange(of: current) { _, id in reveal(id, using: proxy) }
             .onChange(of: store.newestFirst) { reveal(current, using: proxy) }

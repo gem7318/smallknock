@@ -364,7 +364,7 @@ final class AskStore {
 
     /// Dragged to a width, height or place, the pop-up keeps it. The layout setting gives the width back.
     private(set) var rememberedPanelWidth: CGFloat?
-    /// The tallest the pop-up gets before it scrolls, once you have dragged it shorter than its content.
+    /// The open card's height once you have dragged or set it; it then stays that tall for every question.
     private(set) var panelMaxHeight: CGFloat?
     /// The pop-up's top-left corner in screen coordinates, or nil for the top-right of the screen.
     private(set) var panelTopLeft: CGPoint?

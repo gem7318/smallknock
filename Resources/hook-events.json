@@ -1,0 +1,32 @@
+{
+  "PermissionRequest": {
+    "why": "Waits beside the chat dialog; the first answer wins. See docs/adr/0001-permission-request-hook-waits-beside-the-dialog.md",
+    "matcher": "AskUserQuestion",
+    "timeout": 86400
+  },
+  "PreToolUse": {
+    "why": "Clears a dismissed question once the session moves on. Async, so tools never wait on it.",
+    "matcher": "*",
+    "async": true,
+    "timeout": 10
+  },
+  "PostToolUse": {
+    "matcher": "AskUserQuestion|mcp__ccd_turn__wrap_up",
+    "timeout": 5
+  },
+  "PostToolUseFailure": {
+    "matcher": "AskUserQuestion",
+    "timeout": 5
+  },
+  "UserPromptSubmit": {
+    "timeout": 5
+  },
+  "Stop": {
+    "why": "Waits while the session sits idle on a question; exiting 2 wakes it with the answer.",
+    "asyncRewake": true,
+    "timeout": 86400
+  },
+  "SessionEnd": {
+    "timeout": 1
+  }
+}

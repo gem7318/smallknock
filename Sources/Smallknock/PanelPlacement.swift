@@ -1,0 +1,43 @@
+import Foundation
+
+/// Uses the whole saved panel to find its display, including a top-left point on a screen edge.
+/// Clamps the full frame when a display changes size or disappears.
+enum PanelPlacement {
+    static func frame(size: CGSize, topLeft: CGPoint?, screens: [CGRect], fallback: CGRect, inset: CGFloat = 12) -> CGRect {
+        let saved = topLeft.map { CGRect(x: $0.x, y: $0.y - size.height, width: size.width, height: size.height) }
+        let area: CGRect = if let saved, let home = screens.max(by: { overlap(saved, $0) < overlap(saved, $1) }), overlap(saved, home) > 0 {
+            home
+        } else {
+            fallback
+        }
+        let width = min(size.width, area.width)
+        let height = min(size.height, area.height)
+        let hasSavedScreen = saved.map { overlap($0, area) > 0 } ?? false
+        let preferred = hasSavedScreen ? topLeft! : CGPoint(x: area.maxX - width - inset, y: area.maxY - inset)
+        return CGRect(
+            x: min(max(preferred.x, area.minX), area.maxX - width),
+            y: min(max(preferred.y - height, area.minY), area.maxY - height),
+            width: width, height: height
+        )
+    }
+
+    /// Hangs the menu bar list under its icon. macOS parks an icon it has no room for off screen, so the list
+    /// then opens at the top right, where the menu bar extras sit, not in the corner nearest the parked icon.
+    static func listFrame(size: CGSize, icon: CGRect?, screens: [CGRect], area: CGRect, gap: CGFloat) -> CGRect {
+        let width = min(size.width, area.width - gap * 2)
+        let height = min(size.height, area.height - gap * 2)
+        let shown = icon.flatMap { icon in screens.contains { $0.intersects(icon) } ? icon : nil }
+        let anchor = shown ?? CGRect(x: area.maxX, y: area.maxY, width: 0, height: 0)
+        let x = min(anchor.minX, area.maxX - width - gap)
+        return CGRect(
+            x: max(x, area.minX + gap),
+            y: max(area.minY + gap, anchor.minY - height - gap),
+            width: width, height: height
+        )
+    }
+
+    private static func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        let intersection = a.intersection(b)
+        return intersection.isNull ? 0 : intersection.width * intersection.height
+    }
+}

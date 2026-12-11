@@ -163,6 +163,18 @@ shortcut fallback, panel placement and login-item state. They do not replace a l
 of first-answer-wins behavior, reconnect across an app restart, global key conflicts, macOS approval,
 VoiceOver or multiple physical displays. Codex questions are not connected by this implementation.
 
+## Making a release DMG
+
+```bash
+bin/make-dmg.sh
+```
+
+It builds a universal app, signs it with the Developer ID Application certificate in your keychain,
+packs it in `dist/SmallKnock-<version>.dmg`, then notarizes and staples it. Notarization reads
+credentials saved once with `xcrun notarytool store-credentials smallknock`. `--unsigned` skips signing
+and notarization to check the packaging only. Someone who installs from the DMG into `/Applications`
+still runs `python3 bin/hook-settings.py`, which finds the app in either folder.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE). Fork it, change it and build your own.

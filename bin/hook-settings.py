@@ -14,7 +14,16 @@ import tempfile
 from pathlib import Path
 
 SETTINGS = os.path.expanduser("~/.claude/settings.json")
-HOOK = os.path.expanduser("~/Applications/SmallKnock.app/Contents/MacOS/smallknock-hook")
+
+
+def installed_hook():
+    """The installed copy's hook: ~/Applications (bin/install-app.sh) first, then /Applications (the DMG)."""
+    copies = [os.path.expanduser("~/Applications/SmallKnock.app"), "/Applications/SmallKnock.app"]
+    app = next((copy for copy in copies if os.path.isdir(copy)), copies[0])
+    return os.path.join(app, "Contents/MacOS/smallknock-hook")
+
+
+HOOK = installed_hook()
 EVENTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Resources", "hook-events.json")
 
 

@@ -433,13 +433,13 @@ struct AskCard: View {
         }
         .buttonBorderShape(.capsule)
         .controlSize(.small)
-        .padding(.horizontal, Look.inset)
-        .padding(.vertical, 13)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.quiet)
-        .overlay(alignment: .top) {
-            Rectangle().fill(palette.hairline).frame(height: 1)
-        }
+        // Inset to the same margins as the option rows, rather than running to the panel's edges.
+        .background(palette.quiet, in: RoundedRectangle(cornerRadius: Look.rowRadius, style: .continuous))
+        .padding(.horizontal, Look.inset)
+        .padding(.bottom, 12)
     }
 
     private var needsFooterSend: Bool {

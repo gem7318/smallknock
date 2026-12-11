@@ -1354,6 +1354,8 @@ struct PanelContent: View {
             }
             .onChange(of: asks.first(where: { $0.id == current })?.step) { reveal(current, using: proxy) }
         }
+        // Mid-drag the window can be a step ahead of the content; the card stays pinned to its top-left corner.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func reveal(_ id: Int?, using proxy: ScrollViewProxy) {

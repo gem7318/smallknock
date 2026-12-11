@@ -21,6 +21,23 @@ enum PanelPlacement {
         )
     }
 
+    static let minSize = CGSize(width: 320, height: 120)
+    static let maxWidth: CGFloat = 960
+
+    /// A size dragged from the edges, held between the pop-up's smallest and widest and on its screen. The
+    /// edges not being dragged stay where they were.
+    static func resized(_ proposed: CGRect, from current: CGRect, within screen: CGRect) -> CGRect {
+        let width = min(max(proposed.width, minSize.width), min(maxWidth, screen.width))
+        let height = min(max(proposed.height, minSize.height), screen.height)
+        let movesLeft = abs(proposed.minX - current.minX) > abs(proposed.maxX - current.maxX)
+        let movesTop = abs(proposed.maxY - current.maxY) > abs(proposed.minY - current.minY)
+        var x = movesLeft ? current.maxX - width : current.minX
+        var y = movesTop ? current.minY : current.maxY - height
+        x = min(max(x, screen.minX), screen.maxX - width)
+        y = min(max(y, screen.minY), screen.maxY - height)
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
     /// Hangs the menu bar list under its icon. macOS parks an icon it has no room for off screen, so the list
     /// then opens at the top right, where the menu bar extras sit, not in the corner nearest the parked icon.
     static func listFrame(size: CGSize, icon: CGRect?, screens: [CGRect], area: CGRect, gap: CGFloat) -> CGRect {

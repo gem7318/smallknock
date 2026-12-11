@@ -167,6 +167,17 @@ private final class FloatingPanel: NSPanel {
     }
 }
 
+extension NSView {
+    /// Rounds a borderless window's content to the glass's corners. Without it, once the window is key,
+    /// macOS draws its active shadow and rim from the square frame, which shows past the rounded corners.
+    func roundsWindowCorners() {
+        wantsLayer = true
+        layer?.cornerRadius = Look.panelRadius
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+    }
+}
+
 /// The status item and the list that hangs from it. This is ours rather than SwiftUI's MenuBarExtra, whose
 /// window kept its old height after questions cleared and which cannot be opened or closed from code.
 @MainActor
@@ -195,9 +206,11 @@ final class MenuBarController: NSObject {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.onCancel = { [weak self] in self?.close() }
-        panel.contentView = NSHostingView(rootView: MenuContent(store: store) { [weak self] height in
+        let host = NSHostingView(rootView: MenuContent(store: store) { [weak self] height in
             self?.setHeight(height)
         })
+        host.roundsWindowCorners()
+        panel.contentView = host
         statusItem.button?.target = self
         statusItem.button?.action = #selector(toggle)
         store.toggleList = { [weak self] in self?.toggle() }
@@ -310,6 +323,7 @@ final class MenuBarController: NSObject {
 final class QuestionPanelController {
     private let store: AskStore
     private let panel: FloatingPanel
+    private let edges = ResizeEdges()
     private var contentHeight: CGFloat = 1
     /// Set while the frame is ours to change, so only the user's drags are remembered.
     private var isPlacing = false
@@ -330,21 +344,27 @@ final class QuestionPanelController {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
-        panel.minSize = NSSize(width: 320, height: 120)
-        panel.maxSize = NSSize(width: 960, height: 4000)
         panel.onCancel = { [weak self] in self?.returnKeyboard() }
-        panel.contentView = NSHostingView(rootView: PanelContent(store: store) { [weak self] height in
+        let host = NSHostingView(rootView: PanelContent(store: store) { [weak self] height in
             self?.setHeight(height)
         })
+        // The frame is always set here, never by the content's size, so a drag has something to change.
+        host.sizingOptions = []
+        // The window is never .resizable: macOS draws a square frame around a resizable window, even a
+        // borderless one, which showed past the rounded corners. ResizeEdges runs the drag instead.
+        let container = NSView()
+        container.roundsWindowCorners()
+        host.autoresizingMask = [.width, .height]
+        edges.autoresizingMask = [.width, .height]
+        container.addSubview(host)
+        container.addSubview(edges)
+        panel.contentView = container
+        edges.isEnabled = { [weak store] in store?.panelExpanded == true }
+        edges.onDrag = { [weak self] frame in self?.userResized(to: frame) }
+        edges.onEnd = { [weak self] in self?.userFinishedResizing() }
         let center = NotificationCenter.default
         center.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.userMoved() }
-        }
-        center.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.userResized() }
-        }
-        center.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: panel, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.userFinishedResizing() }
         }
         center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -355,32 +375,28 @@ final class QuestionPanelController {
     }
 
     private func userMoved() {
-        guard !isPlacing, panel.isVisible, !panel.inLiveResize else { return }
+        guard !isPlacing, panel.isVisible, !edges.isDragging else { return }
         store.rememberPanelTopLeft(CGPoint(x: panel.frame.minX, y: panel.frame.maxY))
     }
 
     /// Only an open card resizes. The content follows the drag, and the size you let go of is kept.
-    private func userResized() {
-        guard !isPlacing, panel.inLiveResize else { return }
-        store.rememberPanelSize(width: panel.frame.width, height: panel.frame.height)
+    private func userResized(to proposed: NSRect) {
+        let screen = (panel.screen ?? NSScreen.main)?.visibleFrame ?? proposed
+        let frame = PanelPlacement.resized(proposed, from: panel.frame, within: screen)
+        isPlacing = true
+        panel.setFrame(frame, display: true)
+        isPlacing = false
+        panel.invalidateShadow()
+        store.rememberPanelSize(width: frame.width, height: frame.height)
     }
 
     private func userFinishedResizing() {
         store.rememberPanelTopLeft(CGPoint(x: panel.frame.minX, y: panel.frame.maxY))
-        store.rememberPanelSize(width: panel.frame.width, height: panel.frame.height)
         setHeight(contentHeight)
     }
 
     /// Shows and hides the panel. It fades in rather than appearing, unless motion is reduced.
     func refresh() {
-        let resizable = store.panelExpanded
-        if panel.styleMask.contains(.resizable) != resizable {
-            if resizable {
-                panel.styleMask.insert(.resizable)
-            } else {
-                panel.styleMask.remove(.resizable)
-            }
-        }
         if panel.isVisible, panel.frame.width != store.panelWidth || !store.hasPanelPlacement {
             setHeight(contentHeight)
         }
@@ -418,7 +434,7 @@ final class QuestionPanelController {
         guard height > 0, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         contentHeight = height
         // While an edge is being dragged the frame is the user's; it settles when they let go.
-        guard !panel.inLiveResize else { return }
+        guard !edges.isDragging else { return }
         let frame = PanelPlacement.frame(
             size: CGSize(width: store.panelWidth, height: height), topLeft: store.panelTopLeft,
             screens: NSScreen.screens.map(\.visibleFrame), fallback: screen.visibleFrame

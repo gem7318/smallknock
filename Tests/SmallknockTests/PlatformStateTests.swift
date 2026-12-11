@@ -26,6 +26,27 @@ struct PanelPlacementTests {
         #expect(frame.maxY == 980)
     }
 
+    @Test func edgeDragHoldsWidthLimitsAndKeepsTheOppositeEdge() {
+        let current = CGRect(x: 600, y: 300, width: 500, height: 400)
+        // Left edge dragged far left: capped at 960 wide, the right edge stays put.
+        let wide = PanelPlacement.resized(CGRect(x: 0, y: 300, width: 1100, height: 400), from: current, within: screen)
+        #expect(wide.width == PanelPlacement.maxWidth)
+        #expect(wide.maxX == current.maxX)
+        // Right edge dragged far left: held at the narrowest, the left edge stays put.
+        let narrow = PanelPlacement.resized(CGRect(x: 600, y: 300, width: 100, height: 400), from: current, within: screen)
+        #expect(narrow.width == PanelPlacement.minSize.width)
+        #expect(narrow.minX == current.minX)
+    }
+
+    @Test func edgeDragKeepsTheTopWhenTheBottomMovesAndStaysOnScreen() {
+        let current = CGRect(x: 600, y: 300, width: 500, height: 400)
+        let shorter = PanelPlacement.resized(CGRect(x: 600, y: 650, width: 500, height: 50), from: current, within: screen)
+        #expect(shorter.height == PanelPlacement.minSize.height)
+        #expect(shorter.maxY == current.maxY)
+        let taller = PanelPlacement.resized(CGRect(x: 600, y: -500, width: 500, height: 1200), from: current, within: screen)
+        #expect(screen.contains(taller))
+    }
+
     @Test func disconnectedDisplayFallsBackAndOversizedFrameFits() {
         let frame = PanelPlacement.frame(
             size: CGSize(width: 2000, height: 1200), topLeft: CGPoint(x: -4000, y: 2000),

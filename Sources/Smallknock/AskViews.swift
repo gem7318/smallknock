@@ -724,16 +724,15 @@ private struct BubbleContent: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
                     previewActions
-                    SilenceMenu(store: store)
                     Spacer(minLength: 8)
-                    listAction
+                    SilenceMenu(store: store)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        previewActions
+                    previewActions
+                    HStack {
+                        Spacer(minLength: 0)
                         SilenceMenu(store: store)
                     }
-                    listAction
                 }
             }
         }
@@ -762,30 +761,22 @@ private struct BubbleContent: View {
                 }
             }
             .help("Close the notification; keep the question in the list")
+            if store.openAsks.count > 1 {
+                Button { store.perform(.list) } label: {
+                    HStack(spacing: 4) {
+                        if let key = ShortcutHelp.label(for: .list, store: store) {
+                            KeyCap(key: key)
+                        }
+                        Text("List \(store.openAsks.count) questions").font(Look.meta)
+                    }
+                }
+                .help(ShortcutHelp.text("Open the question list", action: .list, store: store))
+                .accessibilityLabel("Open list of \(store.openAsks.count) questions")
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .fixedSize()
-    }
-
-    @ViewBuilder
-    private var listAction: some View {
-        if store.openAsks.count > 1 {
-            Button { store.perform(.list) } label: {
-                HStack(spacing: 5) {
-                    Text("\(store.openAsks.count) questions")
-                        .font(Look.meta.weight(.medium))
-                    Text("· List").font(Look.meta)
-                    if let key = ShortcutHelp.label(for: .list, store: store) {
-                        KeyCap(key: key)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .help(ShortcutHelp.text("Open the question list", action: .list, store: store))
-            .accessibilityLabel("Open list of \(store.openAsks.count) questions")
-            .fixedSize()
-        }
     }
 }
 

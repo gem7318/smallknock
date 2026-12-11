@@ -78,6 +78,7 @@ Settings has a Layout option. Landscape makes the pop-up and the list 1.5 times 
 A question always goes in the menu bar list. These only stop it floating over your work:
 
 - **Silence** (`⌃⌥M`, or the Silence button in the list) holds back every pop-up, for sharing your screen and the like. The menu bar icon is struck through and hides the count.
+- **Timed silence** comes from the Silence menu on the pop-up, next to Open and Close: 15 minutes, 30 minutes, 1 hour or 8 hours. The Silence button in the list offers the same lengths, plus "Until I turn it back on". The list and the menu bar icon's tooltip show when it ends, and pop-ups return on their own then. `⌃⌥M` and the Settings switch silence until you turn it off.
 - **Do not show while using these applications**, on the Quiet page of Settings, holds them back while a listed app is in front. Claude is on the list to start with.
 
 Anything held back pops up when you unsilence or leave that app, if it is still open.
@@ -152,7 +153,7 @@ answers with that. `smallknock key <action>` does what a shortcut does: `silence
 
 `smallknock config list`, `config get <key>` and `config set <key> <value>` read and change the stored
 settings: `width` (320 to 960, or `default`), `max-height` (120 to 4000, or `none`), `layout`
-(`portrait` or `landscape`), `silenced`, `muted-apps` (bundle identifiers separated by commas),
+(`portrait` or `landscape`), `silenced` (`true`, `false`, or a time such as `15m`, `30m`, `1h` or `8h`, up to 7 days), `muted-apps` (bundle identifiers separated by commas),
 `shortcut-modifier` (`ctrl-opt`, `ctrl-opt-shift` or `ctrl-opt-cmd`) and `question-keys-use-control`.
 A running app applies the change at once. With the app closed, the setting is saved and applies the next time it starts.
 

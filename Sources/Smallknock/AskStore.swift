@@ -12,6 +12,8 @@ final class AskStore {
     @ObservationIgnored private let enrichSessions: Bool
     @ObservationIgnored private let checkHooks: () -> HookHealth.Report
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var silenceTimer: Task<Void, Never>?
+    @ObservationIgnored private nonisolated(unsafe) var wakeObserver: NSObjectProtocol?
 
     init(
         defaults: UserDefaults = .standard,
@@ -24,6 +26,7 @@ final class AskStore {
         self.checkHooks = checkHooks
         self.now = now
         silenced = defaults.bool(forKey: "silenced")
+        silencedUntil = defaults.object(forKey: "silencedUntil") as? Date
         mutedApps = defaults.stringArray(forKey: "mutedApps") ?? ["com.anthropic.claudefordesktop"]
         shortcutModifier = ShortcutModifier.all.first { $0.id == defaults.string(forKey: "shortcutModifier") }
             ?? ShortcutModifier.all[0]
@@ -37,6 +40,18 @@ final class AskStore {
         }
         questionKeysUseControl = defaults.object(forKey: "questionKeysUseControl") as? Bool ?? true
         hookHealth = checkHooks()
+        reconcileSilence()
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reconcileSilence() }
+        }
+    }
+
+    deinit {
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+        }
     }
 
     private(set) var asks: [Ask] = []
@@ -154,14 +169,58 @@ final class AskStore {
     }
 
     /// No pop-ups at all, for sharing a screen and the like. Questions keep collecting in the list.
+    /// Turning it off any way also ends a timed silence.
     var silenced: Bool {
         didSet {
             defaults.set(silenced, forKey: "silenced")
             if silenced {
                 closePreview()
                 summoned = false
+                armSilenceTimer()
+            } else {
+                silenceTimer?.cancel()
+                silenceTimer = nil
+                silencedUntil = nil
             }
             changed()
+        }
+    }
+
+    /// When a timed silence ends, or nil when it lasts until someone turns it off.
+    private(set) var silencedUntil: Date? {
+        didSet { defaults.set(silencedUntil, forKey: "silencedUntil") }
+    }
+
+    /// Silences pop-ups for a while, or until turned off when `duration` is nil.
+    func silence(for duration: TimeInterval?) {
+        silencedUntil = duration.map { now().addingTimeInterval($0) }
+        silenced = true
+    }
+
+    /// Ends a timed silence that has run out. The wall clock decides, so a sleeping Mac cannot overrun it.
+    func reconcileSilence() {
+        guard silenced else {
+            if silencedUntil != nil {
+                silencedUntil = nil
+            }
+            return
+        }
+        if let until = silencedUntil, until <= now() {
+            silenced = false
+        } else {
+            armSilenceTimer()
+        }
+    }
+
+    private func armSilenceTimer() {
+        silenceTimer?.cancel()
+        silenceTimer = nil
+        guard let until = silencedUntil else { return }
+        let remaining = max(until.timeIntervalSince(now()), 0)
+        silenceTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(remaining))
+            guard !Task.isCancelled else { return }
+            self?.reconcileSilence()
         }
     }
 
@@ -945,7 +1004,11 @@ final class AskStore {
         case let .jumpToQuestion(number):
             jumpToQuestion(number)
         case .silence:
-            silenced.toggle()
+            if silenced {
+                silenced = false
+            } else {
+                silence(for: nil)
+            }
         case .list:
             toggleList?()
         case .settings:
@@ -1175,7 +1238,7 @@ final class AskStore {
         case .width: .number(Double(panelWidth))
         case .maxHeight: panelMaxHeight.map { .number(Double($0)) } ?? .unset
         case .layout: .text(isLandscape ? "landscape" : "portrait")
-        case .silenced: .bool(silenced)
+        case .silenced: silencedUntil.map { .until($0) } ?? .bool(silenced)
         case .mutedApps: .list(mutedApps)
         case .shortcutModifier: .text(shortcutModifier.id)
         case .questionKeysUseControl: .bool(questionKeysUseControl)
@@ -1193,7 +1256,13 @@ final class AskStore {
             if (text == "landscape") != isLandscape {
                 isLandscape = text == "landscape"
             }
-        case let (.silenced, .bool(flag)): silenced = flag
+        case let (.silenced, .bool(flag)):
+            if flag {
+                silence(for: nil)
+            } else {
+                silenced = false
+            }
+        case let (.silenced, .duration(seconds)): silence(for: seconds)
         case let (.mutedApps, .list(apps)): mutedApps = apps
         case let (.shortcutModifier, .text(id)):
             if let modifier = ShortcutModifier.all.first(where: { $0.id == id }) {

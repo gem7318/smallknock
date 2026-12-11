@@ -176,7 +176,7 @@ final class MenuBarController: NSObject {
     private let panel: FloatingPanel
     private var monitors: [Any] = []
     private var contentHeight: CGFloat = 240
-    private var shownIcon: (count: Int, silenced: Bool)?
+    private var shownIcon: (count: Int, silenced: Bool, until: Date?)?
     private let gap: CGFloat = 4
 
     init(store: AskStore) {
@@ -207,12 +207,16 @@ final class MenuBarController: NSObject {
 
     func refreshIcon() {
         let count = store.openAsks.count
-        guard shownIcon?.count != count || shownIcon?.silenced != store.silenced else { return }
-        shownIcon = (count, store.silenced)
+        guard shownIcon?.count != count || shownIcon?.silenced != store.silenced
+            || shownIcon?.until != store.silencedUntil else { return }
+        shownIcon = (count, store.silenced, store.silencedUntil)
         statusItem.button?.image = MenuBarIcon.image(count: count, silenced: store.silenced)
-        statusItem.button?.setAccessibilityLabel(
-            store.silenced ? "SmallKnock silenced" : count == 1 ? "1 open question" : "\(count) open questions"
-        )
+        let silencedLabel = store.silencedUntil.map {
+            "SmallKnock silenced until \($0.formatted(date: .omitted, time: .shortened))"
+        } ?? "SmallKnock silenced"
+        let label = store.silenced ? silencedLabel : count == 1 ? "1 open question" : "\(count) open questions"
+        statusItem.button?.setAccessibilityLabel(label)
+        statusItem.button?.toolTip = store.silenced ? silencedLabel : nil
     }
 
     func refreshWidth() {

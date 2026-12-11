@@ -152,6 +152,25 @@ struct ConfigCommandTests {
         #expect(box.config.object(forKey: "silenced") == nil)
     }
 
+    @Test func aDurationIsSentToTheRunningApp() throws {
+        let box = Sandbox()
+        let app = FakeApp(directory: box.directory, behaviors: [.reply(FakeApp.line(["ok": true]))])
+        #expect(box.run("config", "set", "silenced", "30m") == 0)
+        app.finish()
+        let sent = try #require(app.received.first)
+        #expect(sent["value"] as? String == "1800s")
+        #expect(box.run("config", "set", "silenced", "soon") == 2)
+    }
+
+    @Test func aDurationIsSavedWhenTheAppIsNotRunning() {
+        let box = Sandbox()
+        #expect(box.run("config", "set", "silenced", "1h") == 0)
+        #expect(box.config.object(forKey: "silenced") as? Bool == true)
+        #expect(box.config.object(forKey: "silencedUntil") is Date)
+        #expect(box.run("config", "get", "silenced") == 0)
+        #expect(box.printed.output.contains("until"))
+    }
+
     @Test func aRefusalFromTheAppIsAFailure() {
         let box = Sandbox()
         let app = FakeApp(directory: box.directory, behaviors: [.reply(FakeApp.line(["ok": false, "error": "nope"]))])

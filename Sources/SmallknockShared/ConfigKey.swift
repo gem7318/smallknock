@@ -9,6 +9,10 @@ public enum ConfigValue: Equatable, Sendable {
     case bool(Bool)
     case text(String)
     case list([String])
+    /// A timed silence being asked for, as a length of time from now.
+    case duration(TimeInterval)
+    /// A timed silence the app holds, as the moment it ends.
+    case until(Date)
 }
 
 /// Where the app keeps its settings: a preferences domain, or a stand-in for tests.
@@ -58,6 +62,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     public static let maxHeightRange = 120.0 ... 4000.0
     /// The modifiers Settings offers for the global shortcuts, which `ShortcutModifier.all` mirrors.
     public static let shortcutModifiers = ["⌃⌥", "⌃⌥⇧", "⌃⌥⌘"]
+    /// A timed silence runs from a minute to a week.
+    public static let silenceRange = 60.0 ... 7 * 24 * 3600.0
     public static let defaultMutedApps = ["com.anthropic.claudefordesktop"]
 
     public var defaultsKey: String {
@@ -81,7 +87,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case .width: "a number from 320 to 960, or default"
         case .maxHeight: "a number from 120 to 4000, or none"
         case .layout: "portrait or landscape"
-        case .silenced, .questionKeysUseControl: "true or false"
+        case .silenced: "true, false, or a time such as 15m, 30m, 1h or 8h"
+        case .questionKeysUseControl: "true or false"
         case .mutedApps: "bundle identifiers separated by commas, or none"
         case .shortcutModifier: "ctrl-opt, ctrl-opt-shift or ctrl-opt-cmd"
         }
@@ -100,6 +107,9 @@ public enum ConfigKey: String, CaseIterable, Sendable {
             guard let number = Double(word) else { throw invalid }
             return try validate(.number(number))
         case .silenced, .questionKeysUseControl:
+            if self == .silenced, let seconds = Self.duration(word) {
+                return try validate(.duration(seconds))
+            }
             switch word {
             case "true", "on", "yes", "1": return .bool(true)
             case "false", "off", "no", "0": return .bool(false)
@@ -124,7 +134,10 @@ public enum ConfigKey: String, CaseIterable, Sendable {
             return try .number(clamp(number, to: Self.widthRange))
         case let (.maxHeight, .number(number)):
             return try .number(clamp(number, to: Self.maxHeightRange))
-        case (.silenced, .bool), (.questionKeysUseControl, .bool):
+        case (.silenced, .bool), (.questionKeysUseControl, .bool), (.silenced, .until):
+            return value
+        case let (.silenced, .duration(seconds)):
+            guard seconds.isFinite, Self.silenceRange.contains(seconds) else { throw invalid }
             return value
         case let (.layout, .text(text)):
             guard ["portrait", "landscape"].contains(text.lowercased()) else { throw invalid }
@@ -143,6 +156,14 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         default:
             throw invalid
         }
+    }
+
+    /// A length of time such as 15m, 1h or 2d, in seconds. Nil when the text is not one.
+    public static func duration(_ text: String) -> TimeInterval? {
+        guard let unit = text.last, let scale = ["m": 60.0, "h": 3600.0, "d": 86400.0][unit],
+              let count = Double(text.dropLast()), count.isFinite, count > 0
+        else { return nil }
+        return count * scale
     }
 
     private var invalid: InvalidValue {
@@ -164,6 +185,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case let .bool(flag): flag
         case let .text(text): text
         case let .list(items): items
+        case let .duration(seconds): "\(Int(seconds.rounded()))s"
+        case let .until(date): ["silenced": true, "until": date.timeIntervalSince1970]
         }
     }
 
@@ -177,12 +200,24 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case let number as NSNumber:
             try validate(.number(number.doubleValue))
         case let text as String:
-            try parse(text)
+            if self == .silenced, text.hasSuffix("s"), let seconds = Double(text.dropLast()) {
+                try validate(.duration(seconds))
+            } else {
+                try parse(text)
+            }
+        case let object as [String: Any]:
+            try decodeTimedSilence(object)
         case let items as [String]:
             try validate(.list(items))
         default:
             throw invalid
         }
+    }
+
+    private func decodeTimedSilence(_ object: [String: Any]) throws -> ConfigValue {
+        guard self == .silenced, object["silenced"] as? Bool == true else { throw invalid }
+        guard let epoch = (object["until"] as? NSNumber)?.doubleValue else { return .bool(true) }
+        return try validate(.until(Date(timeIntervalSince1970: epoch)))
     }
 
     public func display(_ value: ConfigValue) -> String {
@@ -192,13 +227,23 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case let .bool(flag): flag ? "true" : "false"
         case let .text(text): text
         case let .list(items): items.isEmpty ? "none" : items.joined(separator: ",")
+        case let .duration(seconds): "true (for \(Self.spoken(seconds)))"
+        case let .until(date): "true (until \(date.formatted(date: .omitted, time: .shortened)))"
         }
+    }
+
+    private static func spoken(_ seconds: TimeInterval) -> String {
+        let minutes = Int((seconds / 60).rounded())
+        if minutes % 60 == 0 {
+            return minutes == 60 ? "1 hour" : "\(minutes / 60) hours"
+        }
+        return "\(minutes) minutes"
     }
 
     // MARK: The stored domain
 
     /// The value the app would read at launch.
-    public func read(from store: any ConfigStore) -> ConfigValue {
+    public func read(from store: any ConfigStore, now: Date = Date()) -> ConfigValue {
         let stored = store.object(forKey: defaultsKey)
         switch self {
         case .width, .maxHeight:
@@ -206,7 +251,14 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case .layout:
             return .text((stored as? NSNumber)?.boolValue == true ? "landscape" : "portrait")
         case .silenced:
-            return .bool((stored as? NSNumber)?.boolValue ?? false)
+            let on = (stored as? NSNumber)?.boolValue ?? false
+            if on, let until = store.object(forKey: "silencedUntil") as? Date, until > now {
+                return .until(until)
+            }
+            if on, store.object(forKey: "silencedUntil") is Date {
+                return .bool(false)
+            }
+            return .bool(on)
         case .questionKeysUseControl:
             return .bool((stored as? NSNumber)?.boolValue ?? true)
         case .mutedApps:
@@ -218,7 +270,21 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     }
 
     /// Writes a checked value the way the app's own setter would.
-    public func write(_ value: ConfigValue, to store: any ConfigStore) {
+    public func write(_ value: ConfigValue, to store: any ConfigStore, now: Date = Date()) {
+        if self == .silenced {
+            switch value {
+            case let .duration(seconds):
+                store.set(true, forKey: defaultsKey)
+                store.set(now.addingTimeInterval(seconds), forKey: "silencedUntil")
+                return
+            case let .until(date):
+                store.set(true, forKey: defaultsKey)
+                store.set(date, forKey: "silencedUntil")
+                return
+            default:
+                store.set(nil, forKey: "silencedUntil")
+            }
+        }
         switch value {
         case .unset:
             store.set(nil, forKey: defaultsKey)
@@ -236,6 +302,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
             }
         case let .list(items):
             store.set(items, forKey: defaultsKey)
+        case .duration, .until:
+            break
         }
     }
 }

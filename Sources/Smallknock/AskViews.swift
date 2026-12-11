@@ -663,6 +663,31 @@ private struct FoldedAskRow: View {
     }
 }
 
+/// The Silence button and its lengths of time, the same in the pop-up and the menu bar list.
+private struct SilenceMenu: View {
+    let store: AskStore
+
+    var body: some View {
+        Menu {
+            Button("15 minutes") { store.silence(for: 15 * 60) }
+            Button("30 minutes") { store.silence(for: 30 * 60) }
+            Button("1 hour") { store.silence(for: 60 * 60) }
+            Button("8 hours") { store.silence(for: 8 * 60 * 60) }
+            Divider()
+            Button("Until I turn it back on") { store.silence(for: nil) }
+        } label: {
+            Label("Silence", systemImage: "bell")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .fixedSize()
+        .help(ShortcutHelp.text("Hold back all pop-ups", action: .silence, store: store))
+        .modifier(HoverLift())
+    }
+}
+
 /// A compact notification identifies the session; opening it reveals the question.
 private struct BubbleContent: View {
     let ask: Ask
@@ -699,11 +724,15 @@ private struct BubbleContent: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
                     previewActions
+                    SilenceMenu(store: store)
                     Spacer(minLength: 8)
                     listAction
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    previewActions
+                    HStack(spacing: 10) {
+                        previewActions
+                        SilenceMenu(store: store)
+                    }
                     listAction
                 }
             }
@@ -1195,11 +1224,19 @@ struct MenuContent: View {
         .padding(.vertical, 9)
     }
 
+    private var silencedText: String {
+        if let until = store.silencedUntil {
+            return "Silenced until \(until.formatted(date: .omitted, time: .shortened)). Questions wait here instead of popping up."
+        }
+        return "Silenced. Questions wait here instead of popping up."
+    }
+
     private var silencedBanner: some View {
         HStack(spacing: 6) {
             Image(systemName: "bell.slash.fill")
-            Text("Silenced. Questions wait here instead of popping up.")
+            Text(silencedText)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Spacer(minLength: 0)
         }
         .font(Look.detail)
@@ -1219,14 +1256,18 @@ struct MenuContent: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Toggle(isOn: $store.silenced) {
-                HStack(spacing: 6) {
-                    Label("Silence", systemImage: store.silenced ? "bell.slash.fill" : "bell")
+            Group {
+                if store.silenced {
+                    Button { store.perform(.silence) } label: {
+                        Label("Silence", systemImage: "bell.slash.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    .help(ShortcutHelp.text("Turn pop-ups back on", action: .silence, store: store))
+                    .modifier(HoverLift())
+                } else {
+                    SilenceMenu(store: store)
                 }
             }
-            .toggleStyle(.button)
-            .help(ShortcutHelp.text("Hold back all pop-ups", action: .silence, store: store))
-            .modifier(HoverLift())
             Spacer()
             Button {
                 searchIsVisible = true

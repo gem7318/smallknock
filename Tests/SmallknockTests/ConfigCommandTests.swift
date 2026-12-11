@@ -28,6 +28,20 @@ struct ConfigCommandTests {
         #expect(try ConfigKey.mutedApps.parse("com.a.b, com.c.d,com.a.b") == .list(["com.a.b", "com.c.d"]))
         #expect(try ConfigKey.mutedApps.parse("none") == .list([]))
         #expect(throws: ConfigKey.InvalidValue.self) { try ConfigKey.mutedApps.parse("not a bundle id") }
+        #expect(try ConfigKey.skipSessions.parse("BOT_NAME, CI,BOT_NAME") == .list(["BOT_NAME", "CI"]))
+        #expect(try ConfigKey.skipSessions.parse("none") == .list([]))
+        #expect(throws: ConfigKey.InvalidValue.self) { try ConfigKey.skipSessions.parse("1ABC") }
+        #expect(throws: ConfigKey.InvalidValue.self) { try ConfigKey.skipSessions.parse("A-B") }
+    }
+
+    @Test func sessionsOptOutByVariable() {
+        #expect(SessionSkip.skips(["SMALLKNOCK_SKIP": "1"], alsoWhenSet: []))
+        #expect(!SessionSkip.skips(["SMALLKNOCK_SKIP": "0"], alsoWhenSet: []))
+        #expect(!SessionSkip.skips(["SMALLKNOCK_SKIP": ""], alsoWhenSet: []))
+        #expect(!SessionSkip.skips(["HOME": "/x"], alsoWhenSet: []))
+        #expect(SessionSkip.skips(["BOT_NAME": "a"], alsoWhenSet: ["BOT_NAME"]))
+        #expect(!SessionSkip.skips(["BOT_NAME": "a"], alsoWhenSet: ["OTHER"]))
+        #expect(ConfigKey.skipSessions.read(from: MemoryConfigStore()) == .list([]))
     }
 
     @Test func socketValuesAreCheckedLikeTypedOnes() throws {

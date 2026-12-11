@@ -105,7 +105,8 @@ smallknock hooks remove
 | Desktop next-step box | `PostToolUse` on `mcp__ccd_turn__wrap_up`, then `Stop` | Wakes the idle session with a hook event |
 | A turn ending in `?` in plain text | `Stop` hook | Wakes the idle session with a hook event |
 
-- Bot harness sessions (`BOT_NAME` or `BH_CLAUDE_ACCOUNT` set) are skipped, because they ask through Telegram.
+- A session started with `SMALLKNOCK_SKIP=1` is left alone, for sessions nobody answers at this Mac (driven from a phone or a script).
+  - `smallknock config set skip-sessions NAME,...` also leaves alone any session that has one of those environment variables set.
 - Cloud sessions do not read local settings, so they never reach the app.
 
 ## When a question leaves the list
@@ -337,6 +338,7 @@ smallknock list
   - `layout`: `portrait` or `landscape`
   - `silenced`: `true`, `false`, or a time such as `15m`, `30m`, `1h` or `8h`, up to 7 days
   - `muted-apps`: bundle identifiers separated by commas
+  - `skip-sessions`: environment variable names separated by commas; a session with any of them set never pops up
   - `shortcut-modifier`: `ctrl-opt`, `ctrl-opt-shift` or `ctrl-opt-cmd`
   - `question-keys-use-control`
 - A running app applies the change at once.

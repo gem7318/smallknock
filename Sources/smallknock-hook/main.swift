@@ -2,6 +2,7 @@
 // socket and, for the two events that wait, turns the app's reply into what Claude Code expects.
 // With no app listening it exits silently, so a session behaves as if the hook were not there.
 import Foundation
+import SmallknockShared
 import SmallknockSocket
 
 func connectSocket() -> Int32? {
@@ -32,8 +33,10 @@ func readLine(_ fd: Int32) -> Data? {
 }
 
 let environment = ProcessInfo.processInfo.environment
-// Bot harness sessions ask through Telegram and have nobody at the Mac to answer here.
-if environment["BOT_NAME"] != nil || environment["BH_CLAUDE_ACCOUNT"] != nil {
+// Sessions nobody answers at this Mac opt out, by SMALLKNOCK_SKIP or a variable named in skip-sessions.
+if case let .list(names) = ConfigKey.skipSessions.read(from: PreferencesDomain()),
+   SessionSkip.skips(environment, alsoWhenSet: names)
+{
     exit(0)
 }
 

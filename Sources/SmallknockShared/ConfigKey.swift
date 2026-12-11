@@ -52,6 +52,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     case mutedApps = "muted-apps"
     case shortcutModifier = "shortcut-modifier"
     case questionKeysUseControl = "question-keys-use-control"
+    case skipSessions = "skip-sessions"
 
     public struct InvalidValue: Error, CustomStringConvertible, Sendable {
         public let description: String
@@ -75,6 +76,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case .mutedApps: "mutedApps"
         case .shortcutModifier: "shortcutModifier"
         case .questionKeysUseControl: "questionKeysUseControl"
+        case .skipSessions: "skipSessionsWith"
         }
     }
 
@@ -90,6 +92,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case .silenced: "true, false, or a time such as 15m, 30m, 1h or 8h"
         case .questionKeysUseControl: "true or false"
         case .mutedApps: "bundle identifiers separated by commas, or none"
+        case .skipSessions: "environment variable names separated by commas, or none"
         case .shortcutModifier: "ctrl-opt, ctrl-opt-shift or ctrl-opt-cmd"
         }
     }
@@ -117,7 +120,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
             }
         case .layout, .shortcutModifier:
             return try validate(.text(text.trimmingCharacters(in: .whitespaces)))
-        case .mutedApps:
+        case .mutedApps, .skipSessions:
             if ["", "none"].contains(word) {
                 return .list([])
             }
@@ -153,6 +156,10 @@ public enum ConfigKey: String, CaseIterable, Sendable {
             guard apps.allSatisfy({ !$0.isEmpty && $0.allSatisfy { allowed.contains($0) } }) else { throw invalid }
             var seen = Set<String>()
             return .list(apps.filter { seen.insert($0).inserted })
+        case let (.skipSessions, .list(names)):
+            guard names.allSatisfy(SessionSkip.isVariableName) else { throw invalid }
+            var seen = Set<String>()
+            return .list(names.filter { seen.insert($0).inserted })
         default:
             throw invalid
         }
@@ -263,6 +270,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
             return .bool((stored as? NSNumber)?.boolValue ?? true)
         case .mutedApps:
             return .list(stored as? [String] ?? Self.defaultMutedApps)
+        case .skipSessions:
+            return .list(stored as? [String] ?? [])
         case .shortcutModifier:
             let id = stored as? String
             return .text(id.flatMap { Self.shortcutModifiers.contains($0) ? $0 : nil } ?? Self.shortcutModifiers[0])

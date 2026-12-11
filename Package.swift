@@ -10,7 +10,7 @@ let package = Package(
         .target(name: "SmallknockShared"),
         .target(name: "SmallknockCLI", dependencies: ["SmallknockShared", "SmallknockSocket"]),
         .executableTarget(name: "Smallknock", dependencies: ["SmallknockSocket", "SmallknockShared"]),
-        .executableTarget(name: "smallknock-hook", dependencies: ["SmallknockSocket"]),
+        .executableTarget(name: "smallknock-hook", dependencies: ["SmallknockSocket", "SmallknockShared"]),
         .executableTarget(name: "smallknock-cli", dependencies: ["SmallknockCLI"]),
         .testTarget(
             name: "SmallknockTests",

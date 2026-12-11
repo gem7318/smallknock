@@ -1242,6 +1242,8 @@ final class AskStore {
         case .mutedApps: .list(mutedApps)
         case .shortcutModifier: .text(shortcutModifier.id)
         case .questionKeysUseControl: .bool(questionKeysUseControl)
+        // Read by the hook, not the app, so it lives only in the stored settings.
+        case .skipSessions: ConfigKey.skipSessions.read(from: PreferencesDomain())
         }
     }
 
@@ -1269,6 +1271,7 @@ final class AskStore {
                 shortcutModifier = modifier
             }
         case let (.questionKeysUseControl, .bool(flag)): questionKeysUseControl = flag
+        case (.skipSessions, .list): ConfigKey.skipSessions.write(value, to: PreferencesDomain())
         default: break
         }
     }

@@ -1,0 +1,62 @@
+name: Pre-Flight Checks
+
+# The single source of "what changed" for CI. Each output says whether a gate's
+# inputs changed, and ci.yml runs that gate only then: a gate runs for what it
+# reads.
+#
+# An edit to the CI wiring itself (.github/**) runs every gate, so a broken gate
+# shows up on the PR that broke it.
+#
+# KEEP EVERY PATTERN POSITIVE. dorny/paths-filter OR-combines a filter's
+# patterns, so a lone `!path` matches every file outside that path and turns the
+# filter on for nearly any diff.
+
+on:
+  workflow_call:
+    outputs:
+      swift:
+        description: "Sources, tests, the package, the scripts or the bundle resources changed"
+        value: ${{ jobs.changes.outputs.swift }}
+      swift_format:
+        description: "A Swift file or the SwiftFormat config changed"
+        value: ${{ jobs.changes.outputs.swift_format }}
+      docs:
+        description: "A Markdown file changed"
+        value: ${{ jobs.changes.outputs.docs }}
+
+permissions:
+  contents: read
+  # dorny/paths-filter reads a PR's changed files through the API, so it needs
+  # no checkout.
+  pull-requests: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      swift: ${{ steps.filter.outputs.swift }}
+      swift_format: ${{ steps.filter.outputs.swift_format }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            swift:
+              - 'Sources/**'
+              - 'Tests/**'
+              - 'Package.swift'
+              - 'Package.resolved'
+              - 'Resources/**'
+              - 'bin/**'
+              - '.github/**'
+            swift_format:
+              - '**/*.swift'
+              - '.swiftformat'
+              - '.github/**'
+            docs:
+              - '**/*.md'
+              - '.github/**'

@@ -1,0 +1,38 @@
+name: Checks
+
+# Every quick Linux check, one step each, in one job. ci.yml selects the steps
+# from pre-flight's outputs. A failing step names its check in the job summary.
+
+on:
+  workflow_call:
+    inputs:
+      swift_format:
+        type: boolean
+        default: false
+      docs:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up SwiftFormat
+        if: inputs.swift_format
+        uses: ./.github/actions/setup-swiftformat
+
+      - name: SwiftFormat
+        if: inputs.swift_format
+        run: swiftformat --lint .
+
+      - name: Docs
+        if: inputs.docs
+        run: bin/check-docs.sh

@@ -1,0 +1,71 @@
+name: CI
+
+# The only pull-request entry point. Pre-Flight works out what changed, and each
+# gate below runs only when something it reads changed. The gates are reusable
+# workflows with no triggers of their own, so this file is all of the PR wiring.
+#
+# No `paths:` triggers anywhere: GitHub evaluates them over at most ~300 changed
+# files and silently skips beyond that. dorny/paths-filter in pre-flight reads
+# the full diff instead.
+#
+# Drafts start nothing. `CI Result` is the one check to require on `main`: it
+# passes when every gate that ran passed, and a gate skipped for having nothing
+# to read counts as passed.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pre-flight:
+    name: Pre-Flight
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/pre-flight-checks.yml
+
+  # The quick checks share one Linux job: one runner, one checkout, one step per
+  # check. Each `with:` line hands a pre-flight output to the step it selects, so
+  # a new check needs its input here and its term in the `if:`.
+  checks:
+    name: Checks
+    needs: pre-flight
+    if: >-
+      needs.pre-flight.outputs.swift_format == 'true' ||
+      needs.pre-flight.outputs.docs == 'true'
+    uses: ./.github/workflows/checks.yml
+    with:
+      swift_format: ${{ needs.pre-flight.outputs.swift_format == 'true' }}
+      docs: ${{ needs.pre-flight.outputs.docs == 'true' }}
+
+  # The Mac gate: build and test. Its own job, on a macOS runner.
+  build-test:
+    name: Build and Test
+    needs: pre-flight
+    if: needs.pre-flight.outputs.swift == 'true'
+    uses: ./.github/workflows/build-test.yml
+
+  result:
+    name: CI Result
+    needs: [pre-flight, checks, build-test]
+    if: ${{ always() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every gate that ran passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Gate results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::A gate ended in '$result'"; exit 1 ;;
+            esac
+          done

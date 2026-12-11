@@ -1,0 +1,47 @@
+name: "Set up SwiftFormat"
+description: >
+  Install the pinned SwiftFormat release binary on $PATH and cache it across
+  runs. Bump the version here and nowhere else.
+
+inputs:
+  version:
+    description: "SwiftFormat version (a tag on nicklockwood/SwiftFormat)."
+    required: false
+    default: "0.64.5"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Cache SwiftFormat binary
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.local/bin/swiftformat
+        key: swiftformat-${{ runner.os }}-${{ inputs.version }}
+
+    - name: Download SwiftFormat ${{ inputs.version }}
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SWIFTFORMAT_VERSION: ${{ inputs.version }}
+        RUNNER_OS: ${{ runner.os }}
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS" in
+          Linux) asset="swiftformat_linux" ;;
+          macOS) asset="swiftformat" ;;
+          *) echo "::error::Unsupported runner OS for SwiftFormat: $RUNNER_OS"; exit 1 ;;
+        esac
+        mkdir -p ~/.local/bin
+        tmp=$(mktemp -d)
+        curl -fsSL \
+          "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/${asset}.zip" \
+          -o "$tmp/swiftformat.zip"
+        unzip -q -o "$tmp/swiftformat.zip" -d "$tmp"
+        install -m 0755 "$tmp/${asset}" ~/.local/bin/swiftformat
+
+    - name: Put SwiftFormat on PATH
+      shell: bash
+      run: |
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        ~/.local/bin/swiftformat --version

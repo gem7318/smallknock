@@ -1,0 +1,33 @@
+name: Build and Test
+
+# Builds the app and runs every test on a Mac. bin/test.sh is plain `swift test`
+# under Xcode, and adds the one flag the tests need under the Command Line Tools.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build and Test
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Toolchain
+        run: |
+          xcode-select -p
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: bin/test.sh
+
+      - name: Bundle the app
+        run: bin/build-app.sh "$RUNNER_TEMP/SmallKnock.app"

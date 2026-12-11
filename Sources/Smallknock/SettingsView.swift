@@ -190,7 +190,11 @@ private struct SettingsRow<Control: View>: View {
 /// A list the way a Mac shows one: rows you can select, and a bar with add and remove under it.
 private struct AppListCard: View {
     @Binding var bundleIDs: [String]
-    @State private var selection: String?
+    private let selectionState = State<String?>(initialValue: nil)
+    private var selection: String? {
+        get { selectionState.wrappedValue }
+        nonmutating set { selectionState.wrappedValue = newValue }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -201,7 +205,7 @@ private struct AppListCard: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
             } else {
-                List(bundleIDs, id: \.self, selection: $selection) { bundleID in
+                List(bundleIDs, id: \.self, selection: selectionState.projectedValue) { bundleID in
                     HStack(spacing: 10) {
                         Image(nsImage: AppIdentity.icon(bundleID))
                             .resizable()
@@ -319,7 +323,11 @@ private struct ShortcutPill: View {
 
 private struct GeneralSettings: View {
     @Bindable var store: AskStore
-    @State private var loginItem = LoginItemController()
+    private let loginItemState = State<LoginItemController>(initialValue: LoginItemController())
+    private var loginItem: LoginItemController {
+        get { loginItemState.wrappedValue }
+        nonmutating set { loginItemState.wrappedValue = newValue }
+    }
 
     var body: some View {
         SettingsPage {
@@ -512,7 +520,11 @@ private struct ShortcutSettings: View {
 /// Checks the installed configuration without claiming that a live session has connected.
 private struct HookSettings: View {
     let store: AskStore
-    @State private var diagnosticsCopied = false
+    private let diagnosticsCopiedState = State<Bool>(initialValue: false)
+    private var diagnosticsCopied: Bool {
+        get { diagnosticsCopiedState.wrappedValue }
+        nonmutating set { diagnosticsCopiedState.wrappedValue = newValue }
+    }
 
     var body: some View {
         SettingsPage {

@@ -25,7 +25,11 @@ enum ShortcutHelp {
 /// Preview controls stay outside the option's answer button, so inspecting code never sends an answer.
 struct OptionPreview: View {
     let text: String
-    @State private var expanded = false
+    private let expandedState = State<Bool>(initialValue: false)
+    private var expanded: Bool {
+        get { expandedState.wrappedValue }
+        nonmutating set { expandedState.wrappedValue = newValue }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {

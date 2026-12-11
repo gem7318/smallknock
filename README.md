@@ -35,7 +35,8 @@ SmallKnock is an independent project. It is not made, endorsed or supported by A
 ## Install
 
 - You need macOS 15 or later.
-- You also need Xcode or the Swift 6 toolchain.
+- You also need Apple's Command Line Tools: run `xcode-select --install` if you don't have them.
+- Xcode works too, but you don't need it.
 
 ```bash
 git clone https://github.com/gem7318/smallknock.git
@@ -341,9 +342,11 @@ From this directory:
 
 ```bash
 swift build
-swift test
+bin/test.sh
 swiftformat --lint .
 ```
+
+- `bin/test.sh` is `swift test`, plus the one flag the tests need when only the Command Line Tools are installed.
 
 - The tests use isolated preferences, simulated hook connections and disposable settings files.
 - They cover:

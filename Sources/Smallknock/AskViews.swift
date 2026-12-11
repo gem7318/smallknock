@@ -102,7 +102,12 @@ struct AskCard: View {
     var inList = false
 
     @FocusState private var focusedField: String?
-    @State private var replyIsHovered = false
+    private let replyIsHoveredState = State<Bool>(initialValue: false)
+    private var replyIsHovered: Bool {
+        get { replyIsHoveredState.wrappedValue }
+        nonmutating set { replyIsHoveredState.wrappedValue = newValue }
+    }
+
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -646,7 +651,11 @@ private struct FoldedAskRow: View {
     let store: AskStore
     var inList = false
     let open: () -> Void
-    @State private var isHovered = false
+    private let isHoveredState = State<Bool>(initialValue: false)
+    private var isHovered: Bool {
+        get { isHoveredState.wrappedValue }
+        nonmutating set { isHoveredState.wrappedValue = newValue }
+    }
 
     var body: some View {
         Button(action: open) {
@@ -783,7 +792,12 @@ private struct BubbleContent: View {
 /// An option row: a lifted card that answers to hover, press and selection.
 private struct OptionButtonStyle: ButtonStyle {
     let isSelected: Bool
-    @State private var isHovered = false
+    private let isHoveredState = State<Bool>(initialValue: false)
+    private var isHovered: Bool {
+        get { isHoveredState.wrappedValue }
+        nonmutating set { isHoveredState.wrappedValue = newValue }
+    }
+
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
 
@@ -867,7 +881,11 @@ private struct AgeLabel: View {
 
 /// A small symbol button that shows a circle of hover behind it.
 private struct GlyphButtonStyle: ButtonStyle {
-    @State private var isHovered = false
+    private let isHoveredState = State<Bool>(initialValue: false)
+    private var isHovered: Bool {
+        get { isHoveredState.wrappedValue }
+        nonmutating set { isHoveredState.wrappedValue = newValue }
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -1001,7 +1019,12 @@ private struct FooterLayout: Layout {
 
 /// A small lift under the cursor, for the buttons in a card's footer and the list's.
 private struct HoverLift: ViewModifier {
-    @State private var isHovered = false
+    private let isHoveredState = State<Bool>(initialValue: false)
+    private var isHovered: Bool {
+        get { isHoveredState.wrappedValue }
+        nonmutating set { isHoveredState.wrappedValue = newValue }
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -1019,8 +1042,18 @@ struct MenuContent: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @State private var searchIsVisible = false
-    @State private var receiptHeight: CGFloat = 68
+    private let searchIsVisibleState = State<Bool>(initialValue: false)
+    private var searchIsVisible: Bool {
+        get { searchIsVisibleState.wrappedValue }
+        nonmutating set { searchIsVisibleState.wrappedValue = newValue }
+    }
+
+    private let receiptHeightState = State<CGFloat>(initialValue: 68)
+    private var receiptHeight: CGFloat {
+        get { receiptHeightState.wrappedValue }
+        nonmutating set { receiptHeightState.wrappedValue = newValue }
+    }
+
     @FocusState private var searchIsFocused: Bool
 
     /// Leaves room on the screen for the footer and the menu bar, so only a truly long list scrolls.
@@ -1296,7 +1329,12 @@ struct MenuContent: View {
 struct PanelContent: View {
     let store: AskStore
     let onHeightChange: (CGFloat) -> Void
-    @State private var contentHeight: CGFloat = 0
+    private let contentHeightState = State<CGFloat>(initialValue: 0)
+    private var contentHeight: CGFloat {
+        get { contentHeightState.wrappedValue }
+        nonmutating set { contentHeightState.wrappedValue = newValue }
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Long cards get the room the screen has, or the height you dragged the pop-up to, and only scroll

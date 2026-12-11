@@ -1,9 +1,9 @@
 import Foundation
 @testable import Smallknock
 import SmallknockShared
-import XCTest
+import Testing
 
-final class HookHealthTests: XCTestCase {
+struct HookHealthTests {
     private final class Fixture {
         let directory: URL
         let settingsURL: URL
@@ -23,7 +23,7 @@ final class HookHealthTests: XCTestCase {
                 .deletingLastPathComponent().appendingPathComponent("Resources/hook-events.json")
             let data = try Data(contentsOf: resource)
             requirements = try JSONDecoder().decode([String: HookHealth.Requirement].self, from: data)
-            let definitions = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
+            let definitions = try #require(JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
             var hooks: [String: Any] = [:]
             for (event, definition) in definitions {
                 var command = definition
@@ -60,94 +60,94 @@ final class HookHealthTests: XCTestCase {
         }
     }
 
-    func testCanonicalManifestIsConfiguredWithoutClaimingConnection() throws {
+    @Test func canonicalManifestIsConfiguredWithoutClaimingConnection() throws {
         let fixture = try Fixture()
         let report = try fixture.inspect()
-        XCTAssertEqual(report.statuses.count, 7)
-        XCTAssertTrue(report.isConfigured)
-        XCTAssertEqual(report.summary, "Configured")
-        XCTAssertTrue(report.missingEvents.isEmpty)
-        XCTAssertTrue(report.diagnosticText.contains("Connection: not tested"))
-        XCTAssertFalse(report.diagnosticText.contains(fixture.directory.path))
+        #expect(report.statuses.count == 7)
+        #expect(report.isConfigured)
+        #expect(report.summary == "Configured")
+        #expect(report.missingEvents.isEmpty)
+        #expect(report.diagnosticText.contains("Connection: not tested"))
+        #expect(!report.diagnosticText.contains(fixture.directory.path))
     }
 
-    func testDisabledHooksCannotLookConfigured() throws {
+    @Test func disabledHooksCannotLookConfigured() throws {
         let fixture = try Fixture()
         fixture.settings["disableAllHooks"] = true
         let report = try fixture.inspect()
-        XCTAssertFalse(report.isConfigured)
-        XCTAssertEqual(report.missingEvents.count, 7)
-        XCTAssertTrue(try XCTUnwrap(report.issue).contains("disabled"))
+        #expect(!report.isConfigured)
+        #expect(report.missingEvents.count == 7)
+        #expect(try #require(report.issue).contains("disabled"))
         fixture.settings["disableAllHooks"] = false
-        XCTAssertTrue(try fixture.inspect().isConfigured)
+        #expect(try fixture.inspect().isConfigured)
     }
 
-    func testWrongMatchersAndPartialPostToolMatcherAreRejected() throws {
+    @Test func wrongMatchersAndPartialPostToolMatcherAreRejected() throws {
         let fixture = try Fixture()
         fixture.change("PermissionRequest") { group, _ in group["matcher"] = "NeverMatches" }
         fixture.change("PostToolUse") { group, _ in group["matcher"] = "AskUserQuestion" }
         fixture.change("PreToolUse") { group, _ in group["matcher"] = "Bash" }
-        XCTAssertEqual(try fixture.inspect().missingEvents, ["PermissionRequest", "PostToolUse", "PreToolUse"])
+        #expect(try fixture.inspect().missingEvents == ["PermissionRequest", "PostToolUse", "PreToolUse"])
         fixture.change("PermissionRequest") { group, _ in group["matcher"] = "^AskUserQuestion$" }
         fixture.change("PostToolUse") { group, _ in group["matcher"] = ".*" }
         fixture.change("PreToolUse") { group, _ in group.removeValue(forKey: "matcher") }
-        XCTAssertTrue(try fixture.inspect().isConfigured)
+        #expect(try fixture.inspect().isConfigured)
     }
 
-    func testMentioningPathIsNotAnExecutableInvocation() throws {
+    @Test func mentioningPathIsNotAnExecutableInvocation() throws {
         let fixture = try Fixture()
         for command in ["echo '\(fixture.hookURL.path)'", "'\(fixture.hookURL.path)' ctl list", "'\(fixture.hookURL.path)' && echo after"] {
             fixture.change("Stop") { _, hook in hook["command"] = command }
-            XCTAssertEqual(try fixture.inspect().missingEvents, ["Stop"], command)
+            #expect(try fixture.inspect().missingEvents == ["Stop"], "\(command)")
         }
     }
 
-    func testTimeoutAndAsyncOptionsMustSupportRequiredBehavior() throws {
+    @Test func timeoutAndAsyncOptionsMustSupportRequiredBehavior() throws {
         let fixture = try Fixture()
         fixture.change("PermissionRequest") { _, hook in hook["timeout"] = 60 }
         fixture.change("PreToolUse") { _, hook in hook.removeValue(forKey: "async") }
         fixture.change("Stop") { _, hook in hook["asyncRewake"] = false }
         fixture.change("PostToolUse") { _, hook in hook["async"] = true }
-        XCTAssertEqual(try fixture.inspect().missingEvents, ["PermissionRequest", "PostToolUse", "PreToolUse", "Stop"])
+        #expect(try fixture.inspect().missingEvents == ["PermissionRequest", "PostToolUse", "PreToolUse", "Stop"])
     }
 
-    func testMistypedOptionsDoNotCountAsConfigured() throws {
+    @Test func mistypedOptionsDoNotCountAsConfigured() throws {
         let fixture = try Fixture()
         fixture.change("SessionEnd") { _, hook in hook["timeout"] = true }
         fixture.change("Stop") { _, hook in hook["asyncRewake"] = 1 }
         fixture.change("PostToolUse") { _, hook in hook["async"] = "false" }
-        XCTAssertEqual(try fixture.inspect().missingEvents, ["PostToolUse", "SessionEnd", "Stop"])
+        #expect(try fixture.inspect().missingEvents == ["PostToolUse", "SessionEnd", "Stop"])
         fixture.settings["disableAllHooks"] = "false"
-        XCTAssertNotNil(try fixture.inspect().issue)
+        #expect(try fixture.inspect().issue != nil)
     }
 
-    func testInvalidMissingSettingsAndExecutableAreActionable() throws {
+    @Test func invalidMissingSettingsAndExecutableAreActionable() throws {
         let fixture = try Fixture()
         let missing = HookHealth.inspect(settingsPath: fixture.settingsURL.path, hookPath: fixture.hookURL.path, requirements: fixture.requirements)
-        XCTAssertFalse(missing.isConfigured)
-        XCTAssertNotNil(missing.issue)
+        #expect(!missing.isConfigured)
+        #expect(missing.issue != nil)
         try Data("invalid JSON".utf8).write(to: fixture.settingsURL)
         let invalid = HookHealth.inspect(settingsPath: fixture.settingsURL.path, hookPath: fixture.hookURL.path, requirements: fixture.requirements)
-        XCTAssertTrue(try XCTUnwrap(invalid.issue).contains("JSON"))
+        #expect(try #require(invalid.issue).contains("JSON"))
         try FileManager.default.removeItem(at: fixture.hookURL)
-        XCTAssertTrue(try XCTUnwrap(fixture.inspect().issue).contains("executable"))
+        #expect(try #require(fixture.inspect().issue).contains("executable"))
     }
 
-    func testMissingManifestNeverProducesEmptyHealthyResult() throws {
+    @Test func missingManifestNeverProducesEmptyHealthyResult() throws {
         let fixture = try Fixture()
         let report = HookHealth.inspect(settingsPath: fixture.settingsURL.path, hookPath: fixture.hookURL.path, requirements: [:])
-        XCTAssertFalse(report.isConfigured)
-        XCTAssertEqual(report.missingEvents, ["the hook list"])
-        XCTAssertNotNil(report.issue)
+        #expect(!report.isConfigured)
+        #expect(report.missingEvents == ["the hook list"])
+        #expect(report.issue != nil)
     }
 
-    func testLiteralShellWordsSupportPathsWithoutExecutingExpansions() {
-        XCTAssertEqual(HookHealth.directExecutable("'/tmp/a b/smallknock-hook'"), "/tmp/a b/smallknock-hook")
-        XCTAssertEqual(HookHealth.directExecutable("\"/tmp/a b/smallknock-hook\""), "/tmp/a b/smallknock-hook")
-        XCTAssertEqual(HookHealth.directExecutable("'/tmp/it'\"'\"'s $literal/smallknock-hook'"), "/tmp/it's $literal/smallknock-hook")
-        XCTAssertEqual(HookHealth.directExecutable("/tmp/a\\ b/smallknock-hook"), "/tmp/a b/smallknock-hook")
+    @Test func literalShellWordsSupportPathsWithoutExecutingExpansions() {
+        #expect(HookHealth.directExecutable("'/tmp/a b/smallknock-hook'") == "/tmp/a b/smallknock-hook")
+        #expect(HookHealth.directExecutable("\"/tmp/a b/smallknock-hook\"") == "/tmp/a b/smallknock-hook")
+        #expect(HookHealth.directExecutable("'/tmp/it'\"'\"'s $literal/smallknock-hook'") == "/tmp/it's $literal/smallknock-hook")
+        #expect(HookHealth.directExecutable("/tmp/a\\ b/smallknock-hook") == "/tmp/a b/smallknock-hook")
         for command in ["/tmp/smallknock-hook;echo", "/tmp/*/smallknock-hook", "$(echo /tmp)/smallknock-hook", "\"$TOOLS/smallknock-hook\"", "'/tmp/smallknock-hook", "/tmp/smallknock-hook\nwhoami"] {
-            XCTAssertNil(HookHealth.directExecutable(command), command)
+            #expect(HookHealth.directExecutable(command) == nil, "\(command)")
         }
     }
 }

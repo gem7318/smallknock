@@ -35,6 +35,20 @@ SmallKnock is an independent project. It is not made, endorsed or supported by A
 ## Install
 
 - You need macOS 15 or later.
+
+### From the DMG
+
+- Download `SmallKnock-<version>.dmg` from [Releases](https://github.com/gem7318/smallknock/releases/latest).
+- Open it and drag SmallKnock to Applications, then open SmallKnock.
+- Then, in Terminal:
+
+```bash
+/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link
+smallknock hooks install
+```
+
+### From source
+
 - You also need Apple's Command Line Tools: run `xcode-select --install` if you don't have them.
 - Xcode works too, but you don't need it.
 
@@ -47,13 +61,15 @@ smallknock hooks install
 ```
 
 - `bin/install-app.sh` builds the app into `~/Applications/SmallKnock.app` and opens it.
+
+### What the two commands do
+
 - `smallknock-cli link` puts the `smallknock` command on your PATH.
   - It goes in `/usr/local/bin` if you can write there.
   - Otherwise it goes in `~/.local/bin`, with a hint if that folder is not on your PATH.
 - `smallknock hooks install` adds the app's hooks to `~/.claude/settings.json`.
   - Your other settings are kept.
   - A backup is saved beside the file.
-- If you installed from the DMG, run the same two commands with `/Applications/SmallKnock.app` in the path.
 - To take the hooks out again:
 
 ```bash
@@ -380,10 +396,8 @@ bin/make-dmg.sh
 - It packs it in `dist/SmallKnock-<version>.dmg`, then notarizes and staples it.
 - Notarization reads credentials saved once with `xcrun notarytool store-credentials smallknock`.
 - `--unsigned` skips signing and notarization to check the packaging only.
-- Someone who installs from the DMG into `/Applications` runs:
-  - `/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link`
-  - then `smallknock hooks install`
-- The hook path comes from the program that is running, so either folder works.
+- Installing from it is under [From the DMG](#from-the-dmg).
+- The hook path comes from the program that is running, so `/Applications` and `~/Applications` both work.
 
 ## Licence
 

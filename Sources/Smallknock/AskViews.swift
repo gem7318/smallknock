@@ -541,6 +541,8 @@ private struct SessionBlock: View {
     var showsHide = false
     var isFolded = false
     var inList = false
+    /// A folded question is drawn as an outline only, so the open one stands out; it fills in on hover.
+    var isFilled = true
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -561,7 +563,7 @@ private struct SessionBlock: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(palette.raised, in: shape)
+        .background(isFilled ? palette.raised : .clear, in: shape)
         .overlay(shape.strokeBorder(palette.hairline))
         .modifier(SessionCopyMenu(session: ask.session))
     }
@@ -659,8 +661,9 @@ private struct FoldedAskRow: View {
 
     var body: some View {
         Button(action: open) {
-            SessionBlock(ask: ask, store: store, isFolded: true, inList: inList)
+            SessionBlock(ask: ask, store: store, isFolded: true, inList: inList, isFilled: isHovered)
                 .opacity(isHovered ? 1 : 0.72)
+                .animation(.easeOut(duration: 0.12), value: isHovered)
                 .contentShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -1337,20 +1340,17 @@ struct PanelContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Long cards get the room the screen has, or the height you dragged the pop-up to, and only scroll
-    /// when they truly do not fit.
-    private var maxHeight: CGFloat {
-        min((NSScreen.main?.visibleFrame.height ?? 800) * 0.85, store.panelMaxHeight ?? .infinity)
+    /// The room from the pop-up's top down to the bottom of the screen, less the gap it keeps from the edge.
+    private var roomBelowTop: CGFloat {
+        guard let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return 800 }
+        let top = min(store.panelTopLeft?.y ?? visible.maxY, visible.maxY - PanelPlacement.edgeMargin)
+        return max(PanelPlacement.minSize.height, top - visible.minY - PanelPlacement.edgeMargin)
     }
 
-    /// The open card keeps the size you gave it, whatever the question, so it does not jump between
-    /// questions; a shorter question leaves room below and a longer one scrolls. Until you size it, and as
-    /// the small notification, it fits its content.
+    /// The pop-up grows to show everything, down to the bottom of the screen, and only scrolls when it truly
+    /// does not fit. There is no user-set height.
     private var shownHeight: CGFloat {
-        if store.panelExpanded, let fixed = store.panelMaxHeight {
-            return min(fixed, (NSScreen.main?.visibleFrame.height ?? 800) * 0.95)
-        }
-        return min(contentHeight, maxHeight)
+        min(contentHeight, roomBelowTop)
     }
 
     var body: some View {
@@ -1393,7 +1393,6 @@ struct PanelContent: View {
             .scrollIndicators(.automatic)
             .frame(width: store.panelWidth, height: shownHeight, alignment: .top)
             .onChange(of: store.panelExpanded) { onHeightChange(shownHeight) }
-            .onChange(of: store.panelMaxHeight) { onHeightChange(shownHeight) }
             .modifier(PanelSurface())
             .onChange(of: current) { _, id in reveal(id, using: proxy) }
             .onChange(of: store.newestFirst) { reveal(current, using: proxy) }

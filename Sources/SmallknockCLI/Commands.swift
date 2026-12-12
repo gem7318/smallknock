@@ -6,7 +6,10 @@ public enum SmallknockCommand {
     public static let usage = """
     usage: smallknock <command>
 
-      hooks install|remove|status   add, remove or check the Claude Code hooks
+      hooks install|remove|status   add, remove or check the Claude Code hooks; install and
+                                    remove also add or remove a line in ~/.claude/CLAUDE.md
+                                    (install asks first; --claude-md or --no-claude-md skips
+                                    the question)
       list                          show the open questions as JSON
       answer <id> <answer>          answer a question; <answer> is a JSON object of
                                     question text to answer text, or for a one-question
@@ -68,8 +71,11 @@ public enum SmallknockCommand {
     // MARK: Hooks
 
     private static func hooks(_ arguments: [String], _ environment: CLIEnvironment) -> Int32 {
-        guard arguments.count == 1, ["install", "remove", "status"].contains(arguments[0]) else {
-            return usageError("usage: smallknock hooks install|remove|status", environment)
+        let flags = arguments.dropFirst()
+        guard let verb = arguments.first, ["install", "remove", "status"].contains(verb),
+              flags.isEmpty || (verb == "install" && flags.count == 1 && ["--claude-md", "--no-claude-md"].contains(flags[flags.startIndex]))
+        else {
+            return usageError("usage: smallknock hooks install [--claude-md|--no-claude-md] | remove | status", environment)
         }
         let settingsPath = environment.settingsPath
         if arguments[0] == "status" {
@@ -102,9 +108,50 @@ public enum SmallknockCommand {
             } else {
                 environment.output("\(remove ? "No SmallKnock hooks to remove" : "SmallKnock hooks are already configured") in \(settingsPath)")
             }
-            return 0
+            if remove {
+                return removeInstructionLine(environment)
+            }
+            return addInstructionLine(flags.first, environment)
         } catch {
             environment.error("SmallKnock could not update hooks: \(error)")
+            return 1
+        }
+    }
+
+    private static func addInstructionLine(_ flag: String?, _ environment: CLIEnvironment) -> Int32 {
+        let path = environment.claudeMDPath
+        switch flag {
+        case "--no-claude-md":
+            return 0
+        case "--claude-md":
+            break
+        default:
+            guard environment.isInteractive else {
+                environment.output("Not adding the AskUserQuestion line to \(path) (no terminal to ask). To add it, run: smallknock hooks install --claude-md")
+                return 0
+            }
+            let answer = environment.ask("Add a line to ~/.claude/CLAUDE.md asking sessions to use AskUserQuestion? [Y/n] ")?
+                .trimmingCharacters(in: .whitespaces).lowercased()
+            guard answer == "" || answer == "y" || answer == "yes" else { return 0 }
+        }
+        do {
+            let changed = try ClaudeInstructions.add(path: path)
+            environment.output(changed ? "Added the AskUserQuestion line to \(path)" : "The AskUserQuestion line is already in \(path)")
+            return 0
+        } catch {
+            environment.error("SmallKnock could not update \(path): \(error)")
+            return 1
+        }
+    }
+
+    private static func removeInstructionLine(_ environment: CLIEnvironment) -> Int32 {
+        let path = environment.claudeMDPath
+        do {
+            let changed = try ClaudeInstructions.remove(path: path)
+            environment.output(changed ? "Removed the AskUserQuestion line from \(path)" : "No AskUserQuestion line to remove in \(path)")
+            return 0
+        } catch {
+            environment.error("SmallKnock could not update \(path): \(error)")
             return 1
         }
     }

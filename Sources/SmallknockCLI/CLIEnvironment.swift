@@ -6,6 +6,12 @@ import SmallknockSocket
 /// temporary location and never reach the real settings, preferences or socket.
 public struct CLIEnvironment {
     public var settingsPath: String
+    /// The user's global Claude Code instructions file.
+    public var claudeMDPath: String
+    /// Whether stdin is a terminal a person can answer at.
+    public var isInteractive: Bool
+    /// Shows a prompt without a newline and returns the typed line, or nil at end of input.
+    public var ask: (String) -> String?
     public var hookPath: String
     public var eventsPath: String
     public var socketPath: String
@@ -20,12 +26,16 @@ public struct CLIEnvironment {
     public var error: (String) -> Void
 
     public init(
-        settingsPath: String, hookPath: String, eventsPath: String, socketPath: String,
+        settingsPath: String, claudeMDPath: String, isInteractive: Bool, ask: @escaping (String) -> String?,
+        hookPath: String, eventsPath: String, socketPath: String,
         config: any ConfigStore, executablePath: String,
         linkDirectories: (preferred: String, fallback: String), searchPath: String,
         output: @escaping (String) -> Void, error: @escaping (String) -> Void
     ) {
         self.settingsPath = settingsPath
+        self.claudeMDPath = claudeMDPath
+        self.isInteractive = isInteractive
+        self.ask = ask
         self.hookPath = hookPath
         self.eventsPath = eventsPath
         self.socketPath = socketPath
@@ -44,6 +54,12 @@ public struct CLIEnvironment {
         let directory = (executable as NSString).deletingLastPathComponent
         return CLIEnvironment(
             settingsPath: NSHomeDirectory() + "/.claude/settings.json",
+            claudeMDPath: NSHomeDirectory() + "/.claude/CLAUDE.md",
+            isInteractive: isatty(STDIN_FILENO) != 0,
+            ask: { prompt in
+                FileHandle.standardOutput.write(Data(prompt.utf8))
+                return readLine()
+            },
             hookPath: directory + "/" + HookSettings.hookName,
             eventsPath: ((directory as NSString).deletingLastPathComponent as NSString)
                 .appendingPathComponent("Resources/hook-events.json"),

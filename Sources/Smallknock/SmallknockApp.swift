@@ -379,7 +379,7 @@ final class QuestionPanelController {
         store.rememberPanelTopLeft(CGPoint(x: panel.frame.minX, y: panel.frame.maxY))
     }
 
-    /// Only an open card resizes. The content follows the drag, and the size you let go of is kept.
+    /// Only an open card resizes. The content follows the drag, and the width you let go of is kept.
     private func userResized(to proposed: NSRect) {
         let screen = (panel.screen ?? NSScreen.main)?.visibleFrame ?? proposed
         let frame = PanelPlacement.resized(proposed, from: panel.frame, within: screen)
@@ -387,7 +387,7 @@ final class QuestionPanelController {
         panel.setFrame(frame, display: true)
         isPlacing = false
         panel.invalidateShadow()
-        store.rememberPanelSize(width: frame.width, height: frame.height)
+        store.setPanelWidth(frame.width)
     }
 
     private func userFinishedResizing() {
@@ -401,6 +401,8 @@ final class QuestionPanelController {
             setHeight(contentHeight)
         }
         if store.panelAsks.isEmpty {
+            // The last question went while the card had the keyboard: give it back to the app in front.
+            returnKeyboard()
             panel.orderOut(nil)
         } else if !panel.isVisible {
             store.refreshHookHealth()

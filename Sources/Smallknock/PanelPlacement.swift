@@ -1,8 +1,12 @@
 import Foundation
 
 /// Uses the whole saved panel to find its display, including a top-left point on a screen edge.
-/// Clamps the full frame when a display changes size or disappears.
+/// Clamps the full frame when a display changes size or disappears, keeping it just inside the edges.
 enum PanelPlacement {
+    /// The pop-up never sits flush against a screen edge or the menu bar: it stays this far inside, the
+    /// same gap the menu bar list keeps.
+    static let edgeMargin: CGFloat = 4
+
     static func frame(size: CGSize, topLeft: CGPoint?, screens: [CGRect], fallback: CGRect, inset: CGFloat = 12) -> CGRect {
         let saved = topLeft.map { CGRect(x: $0.x, y: $0.y - size.height, width: size.width, height: size.height) }
         let area: CGRect = if let saved, let home = screens.max(by: { overlap(saved, $0) < overlap(saved, $1) }), overlap(saved, home) > 0 {
@@ -10,13 +14,14 @@ enum PanelPlacement {
         } else {
             fallback
         }
-        let width = min(size.width, area.width)
-        let height = min(size.height, area.height)
         let hasSavedScreen = saved.map { overlap($0, area) > 0 } ?? false
+        let inside = insideEdges(area)
+        let width = min(size.width, inside.width)
+        let height = min(size.height, inside.height)
         let preferred = hasSavedScreen ? topLeft! : CGPoint(x: area.maxX - width - inset, y: area.maxY - inset)
         return CGRect(
-            x: min(max(preferred.x, area.minX), area.maxX - width),
-            y: min(max(preferred.y - height, area.minY), area.maxY - height),
+            x: min(max(preferred.x, inside.minX), inside.maxX - width),
+            y: min(max(preferred.y - height, inside.minY), inside.maxY - height),
             width: width, height: height
         )
     }
@@ -24,17 +29,16 @@ enum PanelPlacement {
     static let minSize = CGSize(width: 320, height: 120)
     static let maxWidth: CGFloat = 960
 
-    /// A size dragged from the edges, held between the pop-up's smallest and widest and on its screen. The
-    /// edges not being dragged stay where they were.
-    static func resized(_ proposed: CGRect, from current: CGRect, within screen: CGRect) -> CGRect {
+    /// A width dragged from the side edges, held between the pop-up's smallest and widest and on its screen.
+    /// The edge not being dragged stays where it was. The top and the height never change: the height fits
+    /// the content, so any vertical part of the proposal is ignored.
+    static func resized(_ proposed: CGRect, from current: CGRect, within visible: CGRect) -> CGRect {
+        let screen = insideEdges(visible)
         let width = min(max(proposed.width, minSize.width), min(maxWidth, screen.width))
-        let height = min(max(proposed.height, minSize.height), screen.height)
+        let height = min(current.height, screen.height)
         let movesLeft = abs(proposed.minX - current.minX) > abs(proposed.maxX - current.maxX)
-        let movesTop = abs(proposed.maxY - current.maxY) > abs(proposed.minY - current.minY)
-        var x = movesLeft ? current.maxX - width : current.minX
-        var y = movesTop ? current.minY : current.maxY - height
-        x = min(max(x, screen.minX), screen.maxX - width)
-        y = min(max(y, screen.minY), screen.maxY - height)
+        let x = min(max(movesLeft ? current.maxX - width : current.minX, screen.minX), screen.maxX - width)
+        let y = min(max(current.maxY - height, screen.minY), screen.maxY - height)
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
@@ -51,6 +55,10 @@ enum PanelPlacement {
             y: max(area.minY + gap, anchor.minY - height - gap),
             width: width, height: height
         )
+    }
+
+    private static func insideEdges(_ area: CGRect) -> CGRect {
+        area.insetBy(dx: edgeMargin, dy: edgeMargin)
     }
 
     private static func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {

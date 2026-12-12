@@ -6,14 +6,21 @@ import Testing
 struct PanelPlacementTests {
     let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
 
-    @Test func preservesEveryValidScreenEdge() {
+    @Test func keepsEveryPlacementJustInsideTheScreenEdges() {
         let size = CGSize(width: 400, height: 300)
+        let margin = PanelPlacement.edgeMargin
+        let inside = screen.insetBy(dx: margin, dy: margin)
+        // Saved flush against each corner: held the margin inside.
         for point in [CGPoint(x: 0, y: 900), CGPoint(x: 1040, y: 900), CGPoint(x: 0, y: 300), CGPoint(x: 1040, y: 300)] {
             let frame = PanelPlacement.frame(size: size, topLeft: point, screens: [screen], fallback: screen)
-            #expect(frame.minX == point.x)
-            #expect(frame.maxY == point.y)
-            #expect(screen.contains(frame))
+            #expect(inside.contains(frame))
+            #expect(frame.minX == min(max(point.x, inside.minX), inside.maxX - size.width))
+            #expect(frame.maxY == min(max(point.y, inside.minY + size.height), inside.maxY))
         }
+        // Anywhere already inside the margin stays exactly where it was put.
+        let away = PanelPlacement.frame(size: size, topLeft: CGPoint(x: 200, y: 700), screens: [screen], fallback: screen)
+        #expect(away.minX == 200)
+        #expect(away.maxY == 700)
     }
 
     @Test func keepsSavedSecondaryDisplayAndClampsResize() {
@@ -23,7 +30,7 @@ struct PanelPlacementTests {
             screens: [screen, second], fallback: screen
         )
         #expect(second.contains(frame))
-        #expect(frame.minX == -500)
+        #expect(frame.minX == -500 - PanelPlacement.edgeMargin)
         #expect(frame.maxY == 980)
     }
 
@@ -39,13 +46,20 @@ struct PanelPlacementTests {
         #expect(narrow.minX == current.minX)
     }
 
-    @Test func edgeDragKeepsTheTopWhenTheBottomMovesAndStaysOnScreen() {
+    @Test func verticalOnlyDragLeavesHeightAndTopUnchanged() {
         let current = CGRect(x: 600, y: 300, width: 500, height: 400)
         let shorter = PanelPlacement.resized(CGRect(x: 600, y: 650, width: 500, height: 50), from: current, within: screen)
-        #expect(shorter.height == PanelPlacement.minSize.height)
-        #expect(shorter.maxY == current.maxY)
+        #expect(shorter == current)
         let taller = PanelPlacement.resized(CGRect(x: 600, y: -500, width: 500, height: 1200), from: current, within: screen)
-        #expect(screen.contains(taller))
+        #expect(taller == current)
+    }
+
+    @Test func widthDragKeepsTheTopAndStaysOnScreen() {
+        let current = CGRect(x: 600, y: 300, width: 500, height: 400)
+        let wider = PanelPlacement.resized(CGRect(x: 600, y: 300, width: 700, height: 400), from: current, within: screen)
+        #expect(wider.maxY == current.maxY)
+        #expect(wider.height == current.height)
+        #expect(screen.insetBy(dx: PanelPlacement.edgeMargin, dy: PanelPlacement.edgeMargin).contains(wider))
     }
 
     @Test func disconnectedDisplayFallsBackAndOversizedFrameFits() {
@@ -53,7 +67,7 @@ struct PanelPlacementTests {
             size: CGSize(width: 2000, height: 1200), topLeft: CGPoint(x: -4000, y: 2000),
             screens: [screen], fallback: screen
         )
-        #expect(frame == screen)
+        #expect(frame == screen.insetBy(dx: PanelPlacement.edgeMargin, dy: PanelPlacement.edgeMargin))
     }
 
     @Test func listHangsUnderShownIconAndOpensTopRightWhenHidden() {

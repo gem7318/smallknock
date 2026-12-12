@@ -68,7 +68,7 @@ struct HooksAndLinkCommandTests {
             let box = Sandbox()
             #expect(SmallknockCommand.run(arguments, environment: box.environment) == 0)
             #expect(box.printed.output.contains("hooks install|remove|status"))
-            #expect(box.printed.output.contains("config keys: width, max-height, layout"))
+            #expect(box.printed.output.contains("config keys: width, layout"))
         }
     }
 

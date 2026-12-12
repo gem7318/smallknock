@@ -32,7 +32,7 @@ final class AskStore {
             ?? ShortcutModifier.all[0]
         isLandscape = defaults.bool(forKey: "isLandscape")
         rememberedPanelWidth = defaults.object(forKey: "panelWidth") as? CGFloat
-        panelMaxHeight = defaults.object(forKey: "panelMaxHeight") as? CGFloat
+        defaults.removeObject(forKey: "panelMaxHeight")
         if let parts = defaults.string(forKey: "panelTopLeft")?.split(separator: ","),
            parts.count == 2, let x = Double(parts[0]), let y = Double(parts[1])
         {
@@ -362,31 +362,16 @@ final class AskStore {
 
     // MARK: Where the pop-up sits
 
-    /// Dragged to a width, height or place, the pop-up keeps it. The layout setting gives the width back.
+    /// Dragged to a width or a place, the pop-up keeps it. The layout setting gives the width back. Its height
+    /// is never remembered: it always fits its content.
     private(set) var rememberedPanelWidth: CGFloat?
-    /// The open card's height once you have dragged or set it; it then stays that tall for every question.
-    private(set) var panelMaxHeight: CGFloat?
     /// The pop-up's top-left corner in screen coordinates, or nil for the top-right of the screen.
     private(set) var panelTopLeft: CGPoint?
-
-    func rememberPanelSize(width: CGFloat, height: CGFloat) {
-        rememberedPanelWidth = width
-        panelMaxHeight = height
-        defaults.set(width, forKey: "panelWidth")
-        defaults.set(height, forKey: "panelMaxHeight")
-        changed()
-    }
 
     /// Sets or clears the remembered width, as a shell `config set width` does.
     func setPanelWidth(_ width: CGFloat?) {
         rememberedPanelWidth = width
         defaults.set(width, forKey: "panelWidth")
-        changed()
-    }
-
-    func setPanelMaxHeight(_ height: CGFloat?) {
-        panelMaxHeight = height
-        defaults.set(height, forKey: "panelMaxHeight")
         changed()
     }
 
@@ -397,16 +382,15 @@ final class AskStore {
 
     func forgetPanelPlacement() {
         rememberedPanelWidth = nil
-        panelMaxHeight = nil
         panelTopLeft = nil
-        for key in ["panelWidth", "panelMaxHeight", "panelTopLeft"] {
+        for key in ["panelWidth", "panelTopLeft"] {
             defaults.removeObject(forKey: key)
         }
         changed()
     }
 
     var hasPanelPlacement: Bool {
-        rememberedPanelWidth != nil || panelMaxHeight != nil || panelTopLeft != nil
+        rememberedPanelWidth != nil || panelTopLeft != nil
     }
 
     // MARK: The bubble
@@ -432,7 +416,11 @@ final class AskStore {
         guard !panelAsks.isEmpty else { return }
         panelCursorID = panelCurrentID
         panelExpanded.toggle()
-        if !panelExpanded {
+        if panelExpanded {
+            // Opened by key, the card takes the keyboard as a click on it would, so it shows as the active
+            // window. Folding it, answering the last question or leaving hands the keyboard back.
+            takeKeyboard(inList: false)
+        } else {
             if replyRequest?.inList == false {
                 replyRequest = nil
             }
@@ -1236,7 +1224,6 @@ final class AskStore {
     func configValue(_ key: ConfigKey) -> ConfigValue {
         switch key {
         case .width: .number(Double(panelWidth))
-        case .maxHeight: panelMaxHeight.map { .number(Double($0)) } ?? .unset
         case .layout: .text(isLandscape ? "landscape" : "portrait")
         case .silenced: silencedUntil.map { .until($0) } ?? .bool(silenced)
         case .mutedApps: .list(mutedApps)
@@ -1252,8 +1239,6 @@ final class AskStore {
         switch (key, value) {
         case let (.width, .number(number)): setPanelWidth(CGFloat(number))
         case (.width, .unset): setPanelWidth(nil)
-        case let (.maxHeight, .number(number)): setPanelMaxHeight(CGFloat(number))
-        case (.maxHeight, .unset): setPanelMaxHeight(nil)
         case let (.layout, .text(text)):
             if (text == "landscape") != isLandscape {
                 isLandscape = text == "landscape"

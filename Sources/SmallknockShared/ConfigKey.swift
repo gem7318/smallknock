@@ -46,7 +46,6 @@ public final class PreferencesDomain: ConfigStore {
 /// the raw names in `defaultsKey`; this is the one place that knows both.
 public enum ConfigKey: String, CaseIterable, Sendable {
     case width
-    case maxHeight = "max-height"
     case layout
     case silenced
     case mutedApps = "muted-apps"
@@ -60,7 +59,6 @@ public enum ConfigKey: String, CaseIterable, Sendable {
 
     /// The pop-up's own limits, so a stored size is always one the panel can show.
     public static let widthRange = 320.0 ... 960.0
-    public static let maxHeightRange = 120.0 ... 4000.0
     /// The modifiers Settings offers for the global shortcuts, which `ShortcutModifier.all` mirrors.
     public static let shortcutModifiers = ["⌃⌥", "⌃⌥⇧", "⌃⌥⌘"]
     /// A timed silence runs from a minute to a week.
@@ -70,7 +68,6 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     public var defaultsKey: String {
         switch self {
         case .width: "panelWidth"
-        case .maxHeight: "panelMaxHeight"
         case .layout: "isLandscape"
         case .silenced: "silenced"
         case .mutedApps: "mutedApps"
@@ -87,7 +84,6 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     public var usage: String {
         switch self {
         case .width: "a number from 320 to 960, or default"
-        case .maxHeight: "a number from 120 to 4000, or none"
         case .layout: "portrait or landscape"
         case .silenced: "true, false, or a time such as 15m, 30m, 1h or 8h"
         case .questionKeysUseControl: "true or false"
@@ -103,7 +99,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     public func parse(_ text: String) throws -> ConfigValue {
         let word = text.trimmingCharacters(in: .whitespaces).lowercased()
         switch self {
-        case .width, .maxHeight:
+        case .width:
             if ["default", "auto", "none"].contains(word) {
                 return try validate(.unset)
             }
@@ -131,12 +127,10 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     /// Checks a value from any source and returns it in the form the app stores, clamping sizes.
     public func validate(_ value: ConfigValue) throws -> ConfigValue {
         switch (self, value) {
-        case (.width, .unset), (.maxHeight, .unset):
+        case (.width, .unset):
             return value
         case let (.width, .number(number)):
             return try .number(clamp(number, to: Self.widthRange))
-        case let (.maxHeight, .number(number)):
-            return try .number(clamp(number, to: Self.maxHeightRange))
         case (.silenced, .bool), (.questionKeysUseControl, .bool), (.silenced, .until):
             return value
         case let (.silenced, .duration(seconds)):
@@ -229,7 +223,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
 
     public func display(_ value: ConfigValue) -> String {
         switch value {
-        case .unset: self == .maxHeight ? "none" : "default"
+        case .unset: "default"
         case let .number(number): number == number.rounded() ? String(Int(number)) : String(number)
         case let .bool(flag): flag ? "true" : "false"
         case let .text(text): text
@@ -253,7 +247,7 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     public func read(from store: any ConfigStore, now: Date = Date()) -> ConfigValue {
         let stored = store.object(forKey: defaultsKey)
         switch self {
-        case .width, .maxHeight:
+        case .width:
             return (stored as? NSNumber).map { .number($0.doubleValue) } ?? .unset
         case .layout:
             return .text((stored as? NSNumber)?.boolValue == true ? "landscape" : "portrait")

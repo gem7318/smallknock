@@ -142,6 +142,15 @@ final class Sandbox {
         directory.path + "/claude/settings.json"
     }
 
+    var claudeMDPath: String {
+        directory.path + "/claude/CLAUDE.md"
+    }
+
+    var interactive = false
+    /// Typed answers handed to the prompt, in order; the prompts shown are recorded.
+    var typed: [String] = []
+    let prompts = Printed()
+
     var hookPath: String {
         directory.path + "/app/Contents/MacOS/smallknock-hook"
     }
@@ -177,7 +186,12 @@ final class Sandbox {
 
     var environment: CLIEnvironment {
         CLIEnvironment(
-            settingsPath: settingsPath, hookPath: hookPath, eventsPath: eventsPath, socketPath: socketPath,
+            settingsPath: settingsPath, claudeMDPath: claudeMDPath, isInteractive: interactive,
+            ask: { [self] prompt in
+                prompts.addOutput(prompt)
+                return typed.isEmpty ? nil : typed.removeFirst()
+            },
+            hookPath: hookPath, eventsPath: eventsPath, socketPath: socketPath,
             config: config, executablePath: directory.path + "/app/Contents/MacOS/smallknock-cli",
             linkDirectories: (preferredLinkDirectory, fallbackLinkDirectory), searchPath: searchPath,
             output: printed.addOutput, error: printed.addError

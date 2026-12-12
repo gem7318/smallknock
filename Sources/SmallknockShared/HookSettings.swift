@@ -176,7 +176,7 @@ public enum HookSettings {
     }
 
     /// Never exposes a partially written file, even if writing or replacement fails.
-    private static func atomicWrite(
+    static func atomicWrite(
         _ path: String, _ data: Data, mode: mode_t, operations: FileOperations,
         beforeReplace: (() throws -> Void)? = nil
     ) throws {
@@ -218,17 +218,17 @@ public enum HookSettings {
         guard rename(source, destination) == 0 else { throw posixError("could not replace", destination) }
     }
 
-    private static func permissions(of path: String) -> mode_t {
+    static func permissions(of path: String) -> mode_t {
         var info = stat()
         return stat(path, &info) == 0 ? info.st_mode & 0o7777 : 0o600
     }
 
-    private static func posixError(_ action: String, _ path: String) -> SettingsError {
+    static func posixError(_ action: String, _ path: String) -> SettingsError {
         SettingsError("\(action) \(path): \(String(cString: strerror(errno)))")
     }
 
     /// Follows a symlink at `path` to the file it names, even if that file does not exist yet.
-    private static func resolvingLink(_ path: String) -> String {
+    static func resolvingLink(_ path: String) -> String {
         var path = path
         for _ in 0 ..< 16 {
             guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { break }

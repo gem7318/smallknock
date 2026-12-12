@@ -1,7 +1,8 @@
 import AppKit
 
-/// The pop-up's resize handles: a thin band along every edge, wider at the corners, that shows the resize
-/// cursor and turns a drag into a new frame. Everywhere else it lets clicks through to the content.
+/// The pop-up's resize handles: a thin band along the left and right edges that shows the horizontal resize
+/// cursor and turns a drag into a new width. The height is never dragged; it fits the content. Everywhere
+/// else this view lets clicks through.
 @MainActor
 final class ResizeEdges: NSView {
     var isEnabled: () -> Bool = { false }
@@ -10,7 +11,6 @@ final class ResizeEdges: NSView {
     private(set) var isDragging = false
 
     private let band: CGFloat = 6
-    private let corner: CGFloat = 14
     private var grabbed: NSCursor.FrameResizePosition?
     private var startMouse = NSPoint.zero
     private var startFrame = NSRect.zero
@@ -67,21 +67,12 @@ final class ResizeEdges: NSView {
         guard isDragging, let grabbed else { return }
         let mouse = NSEvent.mouseLocation
         let dx = mouse.x - startMouse.x
-        let dy = mouse.y - startMouse.y
         var frame = startFrame
-        if [.left, .topLeft, .bottomLeft].contains(grabbed) {
+        if grabbed == .left {
             frame.origin.x += dx
             frame.size.width -= dx
-        }
-        if [.right, .topRight, .bottomRight].contains(grabbed) {
+        } else {
             frame.size.width += dx
-        }
-        if [.bottom, .bottomLeft, .bottomRight].contains(grabbed) {
-            frame.origin.y += dy
-            frame.size.height -= dy
-        }
-        if [.top, .topLeft, .topRight].contains(grabbed) {
-            frame.size.height += dy
         }
         onDrag(frame)
     }
@@ -93,23 +84,15 @@ final class ResizeEdges: NSView {
         onEnd()
     }
 
-    /// Which edge or corner a point in this view is on, if any.
+    /// Which side edge a point in this view is on, if any.
     private func position(at point: NSPoint) -> NSCursor.FrameResizePosition? {
         guard bounds.contains(point) else { return nil }
-        let left = point.x < band, right = point.x > bounds.maxX - band
-        let bottom = point.y < band, top = point.y > bounds.maxY - band
-        let nearLeft = point.x < corner, nearRight = point.x > bounds.maxX - corner
-        let nearBottom = point.y < corner, nearTop = point.y > bounds.maxY - corner
-        switch true {
-        case (top || bottom) && nearLeft, (left && nearTop) || (left && nearBottom):
-            return nearTop ? .topLeft : .bottomLeft
-        case (top || bottom) && nearRight, (right && nearTop) || (right && nearBottom):
-            return nearTop ? .topRight : .bottomRight
-        case left: return .left
-        case right: return .right
-        case top: return .top
-        case bottom: return .bottom
-        default: return nil
+        if point.x < band {
+            return .left
         }
+        if point.x > bounds.maxX - band {
+            return .right
+        }
+        return nil
     }
 }

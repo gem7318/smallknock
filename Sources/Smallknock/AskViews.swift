@@ -1345,9 +1345,9 @@ struct PanelContent: View {
     }
 
     /// The pop-up grows to show everything, down to the bottom of the screen, and only scrolls when it truly
-    /// does not fit. A height you dragged or set is a ceiling, not a fixed size.
+    /// does not fit. There is no user-set height.
     private var shownHeight: CGFloat {
-        min(contentHeight, roomBelowTop, store.panelMaxHeight ?? .infinity)
+        min(contentHeight, roomBelowTop)
     }
 
     var body: some View {
@@ -1390,7 +1390,6 @@ struct PanelContent: View {
             .scrollIndicators(.automatic)
             .frame(width: store.panelWidth, height: shownHeight, alignment: .top)
             .onChange(of: store.panelExpanded) { onHeightChange(shownHeight) }
-            .onChange(of: store.panelMaxHeight) { onHeightChange(shownHeight) }
             .modifier(PanelSurface())
             .onChange(of: current) { _, id in reveal(id, using: proxy) }
             .onChange(of: store.newestFirst) { reveal(current, using: proxy) }

@@ -9,8 +9,7 @@ struct ConfigCommandTests {
         #expect(try ConfigKey.width.parse("100") == .number(320))
         #expect(try ConfigKey.width.parse("5000") == .number(960))
         #expect(try ConfigKey.width.parse("default") == .unset)
-        #expect(try ConfigKey.maxHeight.parse("none") == .unset)
-        #expect(try ConfigKey.maxHeight.parse("10") == .number(120))
+        #expect(ConfigKey(rawValue: "max-height") == nil)
         for bad in ["wide", "nan", "inf", ""] {
             #expect(throws: ConfigKey.InvalidValue.self) { try ConfigKey.width.parse(bad) }
         }
@@ -61,7 +60,7 @@ struct ConfigCommandTests {
     @Test func storedKeysAreTheOnesTheAppReads() throws {
         let store = MemoryConfigStore()
         let typed: [(ConfigKey, String)] = [
-            (.layout, "landscape"), (.width, "500"), (.maxHeight, "800"), (.silenced, "true"),
+            (.layout, "landscape"), (.width, "500"), (.silenced, "true"),
             (.mutedApps, "com.a.b"), (.shortcutModifier, "ctrl-opt-cmd"), (.questionKeysUseControl, "false"),
         ]
         for (key, text) in typed {
@@ -73,7 +72,6 @@ struct ConfigCommandTests {
             defaults.set(store.object(forKey: key.defaultsKey), forKey: key.defaultsKey)
         }
         #expect(defaults.object(forKey: "panelWidth") as? CGFloat == 500)
-        #expect(defaults.object(forKey: "panelMaxHeight") as? CGFloat == 800)
         #expect(defaults.bool(forKey: "isLandscape"))
         #expect(defaults.bool(forKey: "silenced"))
         #expect(defaults.stringArray(forKey: "mutedApps") == ["com.a.b"])
@@ -135,7 +133,7 @@ struct ConfigCommandTests {
         #expect(reader.run("config", "get", "width") == 0)
         #expect(reader.printed.output == "480")
         #expect(reader.run("config", "list") == 0)
-        #expect(reader.printed.output.contains("max-height = none"))
+        #expect(!reader.printed.output.contains("max-height"))
         #expect(reader.printed.output.contains("muted-apps = com.anthropic.claudefordesktop"))
     }
 
@@ -205,6 +203,14 @@ struct ConfigCommandTests {
     // MARK: The app's side
 
     @MainActor
+    @Test func launchDeletesAStalePanelMaxHeight() throws {
+        let defaults = try #require(UserDefaults(suiteName: "SmallKnockTests.\(UUID().uuidString)"))
+        defaults.set(600.0, forKey: "panelMaxHeight")
+        _ = AskStore(defaults: defaults, enrichSessions: false, checkHooks: { HookHealth.Report(statuses: [], issue: nil) })
+        #expect(defaults.object(forKey: "panelMaxHeight") == nil)
+    }
+
+    @MainActor
     private func store() -> AskStore {
         let defaults = UserDefaults(suiteName: "SmallKnockTests.\(UUID().uuidString)")!
         return AskStore(defaults: defaults, enrichSessions: false, checkHooks: { HookHealth.Report(statuses: [], issue: nil) })
@@ -233,8 +239,6 @@ struct ConfigCommandTests {
         #expect(reply.messages[0]["ok"] as? Bool == true)
         #expect(store.panelWidth == 960)
         #expect(changes > 0)
-        store.control(["ctl": "config", "op": "set", "key": "max-height", "value": 700], connection: reply)
-        #expect(store.panelMaxHeight == 700)
         store.control(["ctl": "config", "op": "set", "key": "layout", "value": "landscape"], connection: reply)
         #expect(store.isLandscape)
         #expect(store.panelWidth == Look.width * 1.5)
@@ -257,8 +261,9 @@ struct ConfigCommandTests {
         let reply = Recorder()
         store.control(["ctl": "config", "op": "set", "key": "width", "value": "huge"], connection: reply)
         store.control(["ctl": "config", "op": "set", "key": "nope", "value": 1], connection: reply)
+        store.control(["ctl": "config", "op": "set", "key": "max-height", "value": 700], connection: reply)
         store.control(["ctl": "config", "op": "frobnicate"], connection: reply)
-        #expect(reply.messages.count == 3)
+        #expect(reply.messages.count == 4)
         #expect(reply.messages.allSatisfy { $0["ok"] as? Bool == false })
         #expect(store.panelWidth == Look.width)
     }

@@ -29,18 +29,16 @@ enum PanelPlacement {
     static let minSize = CGSize(width: 320, height: 120)
     static let maxWidth: CGFloat = 960
 
-    /// A size dragged from the edges, held between the pop-up's smallest and widest and on its screen. The
-    /// edges not being dragged stay where they were.
+    /// A width dragged from the side edges, held between the pop-up's smallest and widest and on its screen.
+    /// The edge not being dragged stays where it was. The top and the height never change: the height fits
+    /// the content, so any vertical part of the proposal is ignored.
     static func resized(_ proposed: CGRect, from current: CGRect, within visible: CGRect) -> CGRect {
         let screen = insideEdges(visible)
         let width = min(max(proposed.width, minSize.width), min(maxWidth, screen.width))
-        let height = min(max(proposed.height, minSize.height), screen.height)
+        let height = min(current.height, screen.height)
         let movesLeft = abs(proposed.minX - current.minX) > abs(proposed.maxX - current.maxX)
-        let movesTop = abs(proposed.maxY - current.maxY) > abs(proposed.minY - current.minY)
-        var x = movesLeft ? current.maxX - width : current.minX
-        var y = movesTop ? current.minY : current.maxY - height
-        x = min(max(x, screen.minX), screen.maxX - width)
-        y = min(max(y, screen.minY), screen.maxY - height)
+        let x = min(max(movesLeft ? current.maxX - width : current.minX, screen.minX), screen.maxX - width)
+        let y = min(max(current.maxY - height, screen.minY), screen.maxY - height)
         return CGRect(x: x, y: y, width: width, height: height)
     }
 

@@ -416,7 +416,11 @@ final class AskStore {
         guard !panelAsks.isEmpty else { return }
         panelCursorID = panelCurrentID
         panelExpanded.toggle()
-        if !panelExpanded {
+        if panelExpanded {
+            // Opened by key, the card takes the keyboard as a click on it would, so it shows as the active
+            // window. Folding it, answering the last question or leaving hands the keyboard back.
+            takeKeyboard(inList: false)
+        } else {
             if replyRequest?.inList == false {
                 replyRequest = nil
             }

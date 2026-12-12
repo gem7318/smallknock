@@ -401,6 +401,8 @@ final class QuestionPanelController {
             setHeight(contentHeight)
         }
         if store.panelAsks.isEmpty {
+            // The last question went while the card had the keyboard: give it back to the app in front.
+            returnKeyboard()
             panel.orderOut(nil)
         } else if !panel.isVisible {
             store.refreshHookHealth()

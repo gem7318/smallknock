@@ -7,7 +7,7 @@ enum PanelPlacement {
     /// same gap the menu bar list keeps.
     static let edgeMargin: CGFloat = 4
 
-    static func frame(size: CGSize, topLeft: CGPoint?, screens: [CGRect], fallback: CGRect, inset: CGFloat = 12) -> CGRect {
+    static func frame(size: CGSize, topLeft: CGPoint?, screens: [CGRect], fallback: CGRect) -> CGRect {
         let saved = topLeft.map { CGRect(x: $0.x, y: $0.y - size.height, width: size.width, height: size.height) }
         let area: CGRect = if let saved, let home = screens.max(by: { overlap(saved, $0) < overlap(saved, $1) }), overlap(saved, home) > 0 {
             home
@@ -18,7 +18,8 @@ enum PanelPlacement {
         let inside = insideEdges(area)
         let width = min(size.width, inside.width)
         let height = min(size.height, inside.height)
-        let preferred = hasSavedScreen ? topLeft! : CGPoint(x: area.maxX - width - inset, y: area.maxY - inset)
+        // With nowhere saved it opens in the top right corner, the edge margin in from each side.
+        let preferred = hasSavedScreen ? topLeft! : CGPoint(x: inside.maxX - width, y: inside.maxY)
         return CGRect(
             x: min(max(preferred.x, inside.minX), inside.maxX - width),
             y: min(max(preferred.y - height, inside.minY), inside.maxY - height),

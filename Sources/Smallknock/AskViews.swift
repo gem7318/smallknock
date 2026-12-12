@@ -1337,20 +1337,17 @@ struct PanelContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Long cards get the room the screen has, or the height you dragged the pop-up to, and only scroll
-    /// when they truly do not fit.
-    private var maxHeight: CGFloat {
-        min((NSScreen.main?.visibleFrame.height ?? 800) * 0.85, store.panelMaxHeight ?? .infinity)
+    /// The room from the pop-up's top down to the bottom of the screen, less the gap it keeps from the edge.
+    private var roomBelowTop: CGFloat {
+        guard let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return 800 }
+        let top = min(store.panelTopLeft?.y ?? visible.maxY, visible.maxY - PanelPlacement.edgeMargin)
+        return max(PanelPlacement.minSize.height, top - visible.minY - PanelPlacement.edgeMargin)
     }
 
-    /// The open card keeps the size you gave it, whatever the question, so it does not jump between
-    /// questions; a shorter question leaves room below and a longer one scrolls. Until you size it, and as
-    /// the small notification, it fits its content.
+    /// The pop-up grows to show everything, down to the bottom of the screen, and only scrolls when it truly
+    /// does not fit. A height you dragged or set is a ceiling, not a fixed size.
     private var shownHeight: CGFloat {
-        if store.panelExpanded, let fixed = store.panelMaxHeight {
-            return min(fixed, (NSScreen.main?.visibleFrame.height ?? 800) * 0.95)
-        }
-        return min(contentHeight, maxHeight)
+        min(contentHeight, roomBelowTop, store.panelMaxHeight ?? .infinity)
     }
 
     var body: some View {

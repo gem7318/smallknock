@@ -541,6 +541,8 @@ private struct SessionBlock: View {
     var showsHide = false
     var isFolded = false
     var inList = false
+    /// A folded question is drawn as an outline only, so the open one stands out; it fills in on hover.
+    var isFilled = true
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -561,7 +563,7 @@ private struct SessionBlock: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(palette.raised, in: shape)
+        .background(isFilled ? palette.raised : .clear, in: shape)
         .overlay(shape.strokeBorder(palette.hairline))
         .modifier(SessionCopyMenu(session: ask.session))
     }
@@ -659,8 +661,9 @@ private struct FoldedAskRow: View {
 
     var body: some View {
         Button(action: open) {
-            SessionBlock(ask: ask, store: store, isFolded: true, inList: inList)
+            SessionBlock(ask: ask, store: store, isFolded: true, inList: inList, isFilled: isHovered)
                 .opacity(isHovered ? 1 : 0.72)
+                .animation(.easeOut(duration: 0.12), value: isHovered)
                 .contentShape(RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)

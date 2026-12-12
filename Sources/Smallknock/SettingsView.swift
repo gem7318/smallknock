@@ -361,8 +361,8 @@ private struct GeneralSettings: View {
                     .fixedSize()
                 }
                 SettingsRow(
-                    title: "Position and size",
-                    description: "Drag the pop-up anywhere, or its edges once open, and it stays there."
+                    title: "Position and width",
+                    description: "Drag the pop-up anywhere, or its sides once open, and it stays there. Its height always fits."
                 ) {
                     Button("Reset") { store.forgetPanelPlacement() }
                         .disabled(!store.hasPanelPlacement)

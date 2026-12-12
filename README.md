@@ -31,7 +31,7 @@ smallknock hooks install
 - A Claude Code session asks you something, and a small pop-up appears at the top right.
 - Open it into a card and answer with a click or a key. The question also stays in its chat, and whichever answer comes first wins.
 - Every open question also waits in the menu bar list.
-- The pop-up never takes focus, so its keys work from any app.
+- The pop-up doesn't take focus until you open it, so its keys work from any app.
 
 <img src="docs/images/popup.png" width="420" alt="The small pop-up"> <img src="docs/images/card.png" width="420" alt="The open card">
 
@@ -39,7 +39,7 @@ The full guide covers the pop-up, the list, silencing, settings, the `smallknock
 
 ## Keyboard shortcuts
 
-- These work from any app, because the pop-up never takes focus.
+- These work from any app.
 - The modifier keys can be changed in Settings, if `⌃` clashes with something you use, such as tmux (`⌃B`).
 
 | Keys | Action | Active |

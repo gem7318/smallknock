@@ -86,6 +86,16 @@ bin/check-docs.sh
 
 ### Release
 
+Bump `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist` in a pull request, merge it, then push an annotated tag from `main`. Its message is the release's "What's new":
+
+```bash
+git tag -a v0.1.3 -F whats-new.md && git push origin v0.1.3
+```
+
+- `.github/workflows/release.yml` then builds, signs, notarizes and publishes the release, and moves the Homebrew cask to it. The secrets it needs: [docs/releasing.md](docs/releasing.md).
+
+To build a release DMG on your own Mac instead:
+
 ```bash
 bin/make-dmg.sh
 ```

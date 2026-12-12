@@ -23,6 +23,12 @@ struct PanelPlacementTests {
         #expect(away.maxY == 700)
     }
 
+    @Test func opensTheEdgeMarginInFromTheTopRightWhenNothingIsSaved() {
+        let frame = PanelPlacement.frame(size: CGSize(width: 400, height: 300), topLeft: nil, screens: [screen], fallback: screen)
+        #expect(frame.maxX == screen.maxX - PanelPlacement.edgeMargin)
+        #expect(frame.maxY == screen.maxY - PanelPlacement.edgeMargin)
+    }
+
     @Test func keepsSavedSecondaryDisplayAndClampsResize() {
         let second = CGRect(x: -1280, y: 200, width: 1280, height: 800)
         let frame = PanelPlacement.frame(

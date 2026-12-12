@@ -8,19 +8,19 @@ SmallKnock is an independent project. It is not made, endorsed or supported by A
 
 ## Install
 
-- You need macOS 15 or later.
-- Download `SmallKnock-<version>.dmg` from [Releases](https://github.com/gem7318/smallknock/releases/latest).
-- Open it, drag SmallKnock to Applications, then open SmallKnock.
+For now SmallKnock installs from source. A Homebrew install is on the way.
 
-## Set up
-
-In Terminal:
+- You need macOS 15 or later and Apple's Command Line Tools: run `xcode-select --install` if you don't have them. Xcode works too, but you don't need it.
 
 ```bash
-/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link
+git clone https://github.com/gem7318/smallknock.git
+cd smallknock
+bin/install-app.sh
+~/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link
 smallknock hooks install
 ```
 
+- `bin/install-app.sh` builds the app into `~/Applications/SmallKnock.app` and opens it.
 - `link` puts the `smallknock` command on your PATH.
 - `hooks install` connects Claude Code to the app. Your other settings are kept, and a backup is saved beside the file.
 - It then offers to add one line to `~/.claude/CLAUDE.md` that asks sessions to put their questions to you with `AskUserQuestion`. Say yes: only an answer to that tool counts as yours ([why](docs/adr/0002-sessions-are-told-to-ask-with-askuserquestion.md)).
@@ -61,22 +61,8 @@ The full guide covers the pop-up, the list, silencing, settings, the `smallknock
 
 ## Contributing
 
-- Fork it, change it and build your own. Every change to this repo is a pull request; see [CLAUDE.md](CLAUDE.md) for the house rules.
+- Fork it, change it and build your own: the install steps above build from source. Every change to this repo is a pull request; see [CLAUDE.md](CLAUDE.md) for the house rules.
 - Why some things are deliberately the way they are: [docs/adr](docs/adr/README.md).
-
-### Build from source
-
-- You need Apple's Command Line Tools: run `xcode-select --install` if you don't have them. Xcode works too, but you don't need it.
-
-```bash
-git clone https://github.com/gem7318/smallknock.git
-cd smallknock
-bin/install-app.sh
-~/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link
-smallknock hooks install
-```
-
-- `bin/install-app.sh` builds the app into `~/Applications/SmallKnock.app` and opens it.
 
 ### Test
 

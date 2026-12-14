@@ -20,7 +20,7 @@ open -a SmallKnock
 - It then offers to add one line to `~/.claude/CLAUDE.md` that asks sessions to put their questions to you with `AskUserQuestion`. Say yes: only an answer to that tool counts as yours ([why](docs/adr/0002-sessions-are-told-to-ask-with-askuserquestion.md)).
 - `open -a SmallKnock` starts the app, and its icon appears in the menu bar.
 - `brew upgrade --cask smallknock` updates it. `brew uninstall --cask smallknock` quits it and takes the hooks and that line out again.
-- Without Homebrew, download the DMG from [Releases](https://github.com/gem7318/smallknock/releases/latest), drag SmallKnock to Applications, then run `/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link` and `smallknock hooks install`.
+- Without Homebrew, download the DMG from [Releases](https://github.com/gem7318/smallknock/releases/latest), drag SmallKnock to Applications, then run `/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link`, `smallknock hooks install` and `open -a SmallKnock`.
 
 ## How it works
 
@@ -70,6 +70,7 @@ cd smallknock
 bin/install-app.sh
 ~/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link
 smallknock hooks install
+open -a SmallKnock
 ```
 
 - `bin/install-app.sh` builds the app into `~/Applications/SmallKnock.app` and opens it. `link` puts the `smallknock` command on your PATH.

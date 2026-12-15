@@ -110,10 +110,11 @@ jobs:
           \`\`\`bash
           brew install --cask gem7318/tap/smallknock
           smallknock hooks install
+          open -a SmallKnock
           \`\`\`
 
           - Needs macOS 15 or later. Already installed with Homebrew: \`brew upgrade --cask smallknock\`.
-          - Without Homebrew: download \`SmallKnock-$VERSION.dmg\` below, drag SmallKnock to Applications and open it, then run \`/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link\` and \`smallknock hooks install\`.
+          - Without Homebrew: download \`SmallKnock-$VERSION.dmg\` below, drag SmallKnock to Applications, then run \`/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link\`, \`smallknock hooks install\` and \`open -a SmallKnock\`.
           - The app is signed with a Developer ID and notarized by Apple.
           - SHA-256 of the DMG: \`$sha\`
 

@@ -111,7 +111,8 @@ To build a release DMG on your own Mac instead:
 bin/make-dmg.sh
 ```
 
-- It builds a universal app, signs it with the Developer ID Application certificate in your keychain, packs it in `dist/SmallKnock-<version>.dmg`, then notarizes and staples it.
+- It builds a universal app, signs it with the Developer ID Application certificate in your keychain, notarizes and staples it, packs it in `dist/SmallKnock-<version>.dmg`, then notarizes and staples the DMG.
+- It ends with `bin/check-dmg.sh`, which fails unless both the DMG and the app inside it carry a notarization ticket. Run it on any release DMG to check it.
 - Notarization reads credentials saved once with `xcrun notarytool store-credentials smallknock`.
 - `--unsigned` skips signing and notarization to check the packaging only.
 - The app icon comes from `brand/app-icon-source.png`; `swift bin/make-app-icon.swift` rebuilds `Resources/AppIcon.icns`.

@@ -452,27 +452,27 @@ struct AskCard: View {
     }
 
     private var keyHints: some View {
-        var hints: [(String, String)] = []
+        var hints: [(key: String, label: String, action: HotKeyAction)] = []
         if let title = nextKeyTitle {
-            hints.append(("N", title))
+            hints.append(("N", title, .next))
         }
         if ask.step > 0 || store.hasPreviousCard {
-            hints.append(("B", "Back"))
+            hints.append(("B", "Back", .back))
         }
         if isAnswerable {
-            hints.append(("S", "Skip"))
+            hints.append(("S", "Skip", .skip))
         }
         // The list has nothing to dismiss a card from.
         if !inList {
-            hints.append(("X", "Dismiss"))
+            hints.append(("X", "Dismiss", .dismiss))
         }
         if ask.canOpen {
-            hints.append(("O", "Open"))
+            hints.append(("O", "Open", .open))
         }
         if !inList {
-            hints.append(("↩", "Collapse"))
+            hints.append(("↩", "Collapse", .expand))
         }
-        return hintRow(hints).accessibilityHidden(true)
+        return hintRow(hints).accessibilityHidden(inList)
     }
 
     /// What the next key does right now, which depends on whether this question has an answer yet.
@@ -483,11 +483,18 @@ struct AskCard: View {
         return store.hasNextCard ? "Next card" : nil
     }
 
-    private func hintRow(_ hints: [(String, String)]) -> some View {
+    /// Each hint does what its key does when clicked. In the list they only show while ⌃ is down, and a click
+    /// with ⌃ is a right click on a Mac, so there they stay a legend.
+    private func hintRow(_ hints: [(key: String, label: String, action: HotKeyAction)]) -> some View {
         ShortcutHintLayout {
-            ForEach(hints, id: \.0) { key, label in
+            ForEach(hints, id: \.key) { key, label, action in
                 if let combination = store.questionKeyLabel(key) {
-                    hint(combination, label)
+                    if inList {
+                        hint(combination, label).foregroundStyle(.secondary)
+                    } else {
+                        Button { store.perform(action) } label: { hint(combination, label) }
+                            .buttonStyle(HintButtonStyle())
+                    }
                 }
             }
         }
@@ -496,9 +503,7 @@ struct AskCard: View {
     private func hint(_ key: String, _ label: String) -> some View {
         HStack(spacing: 4) {
             KeyCap(key: key)
-            Text(label)
-                .font(Look.meta)
-                .foregroundStyle(.secondary)
+            Text(label).font(Look.meta)
         }
     }
 

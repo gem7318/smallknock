@@ -97,12 +97,11 @@ bin/check-docs.sh
 
 ### Release
 
-Merging a version bump releases it. In one pull request:
+Merging a change to the app releases it. You never edit the version by hand.
 
-1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`.
-2. Write what changed in `docs/releases/<version>.md`. It becomes the release's "What's new".
-
-- On merge, `.github/workflows/release.yml` builds, signs, notarizes, tags and publishes the release, and moves the Homebrew cask to it. A merge that leaves the version alone publishes nothing.
+- The pull request title picks the number: `feat` takes 0.1.3 to 0.2.0, anything else to 0.1.4. The titles also become the release's "What's new".
+- `.github/workflows/release.yml` then builds, signs, notarizes and publishes the release, and moves the Homebrew cask and the version on `main` to it.
+- A merge that does not reach the app, such as docs or CI, releases nothing.
 - The secrets it needs, and what to do when it fails: [docs/releasing.md](docs/releasing.md).
 
 To build a release DMG on your own Mac instead:

@@ -1,12 +1,14 @@
 name: Release
 
-# Merging a version bump releases it. Every push to `main` compares the version in
-# Resources/Info.plist with the published releases, and stops there when v<version>
-# is already out, so an ordinary merge publishes nothing.
+# Merging a change to the app releases it. Every push to `main` asks bin/next-version.sh
+# what merged since the last release. Nothing that reaches the app: the run stops there.
+# Otherwise the titles of the merged pull requests give the new version and "What's new".
 #
-# A new version is built as a universal app, signed, notarized and stapled by
-# bin/make-dmg.sh, tagged and published as the GitHub release, and then the cask in
-# gem7318/homebrew-tap moves to it. "What's new" is docs/releases/<version>.md.
+# The app is built with that version, signed, notarized and stapled by bin/make-dmg.sh,
+# tagged and published as the GitHub release. Then the cask in gem7318/homebrew-tap and
+# the version on `main` both move to it.
+#
+# The push to `main` starts this workflow once more. It finds nothing new and stops.
 #
 # The secrets live in the `release` environment, which only `main` can use, so no
 # pull request can read them. How to make each one: docs/releasing.md.
@@ -29,51 +31,49 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      released: ${{ steps.version.outputs.released }}
       version: ${{ steps.version.outputs.version }}
-      release: ${{ steps.version.outputs.release }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      # Lists the releases rather than looking one up, so an API error fails the
-      # job instead of reading as "not released yet".
-      - name: Compare with the published releases
+      - name: Work out the next version
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
-          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          released=$(gh release view --json tagName --jq '.tagName | ltrimstr("v")')
+          version=$(bin/next-version.sh "$released" "$RUNNER_TEMP/whats-new.md")
+          echo "released=$released" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if grep -qxF "v$version" <<< "$released"; then
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "v$version is already released. Nothing to do." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if [[ -z "$version" ]]; then
+            echo "Nothing that reaches the app has merged since v$released." >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "Releasing v$version after v$released."; echo; cat "$RUNNER_TEMP/whats-new.md"; } >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [[ ! -s "docs/releases/$version.md" ]]; then
-            echo "::error::$version is a new version but docs/releases/$version.md is missing. Add its What's new there."
-            exit 1
-          fi
-          echo "release=true" >> "$GITHUB_OUTPUT"
-          echo "Releasing v$version." >> "$GITHUB_STEP_SUMMARY"
 
   release:
     name: Release
     needs: check
-    if: needs.check.outputs.release == 'true'
+    if: needs.check.outputs.version != ''
     runs-on: macos-26
     # bin/make-dmg.sh waits on Apple twice, for the app and for the DMG.
-    timeout-minutes: 90
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: write
     env:
+      RELEASED: ${{ needs.check.outputs.released }}
       VERSION: ${{ needs.check.outputs.version }}
     outputs:
       sha256: ${{ steps.publish.outputs.sha256 }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Check secrets
         env:
@@ -83,14 +83,31 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+          MAIN_DEPLOY_KEY: ${{ secrets.MAIN_DEPLOY_KEY }}
         run: |
           missing=()
-          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID TAP_DEPLOY_KEY; do
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID TAP_DEPLOY_KEY MAIN_DEPLOY_KEY; do
             [[ -n "${!name}" ]] || missing+=("$name")
           done
           if (( ${#missing[@]} )); then
             echo "::error::Missing from the release environment: ${missing[*]}. See docs/releasing.md."
             exit 1
+          fi
+
+      # Committed here so the tag holds exactly what was built. A version raised by hand
+      # in a pull request is already in place and needs no commit.
+      - name: Set the version
+        run: |
+          bin/next-version.sh "$RELEASED" "$RUNNER_TEMP/whats-new.md"
+          plist=Resources/Info.plist
+          if [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" != "$VERSION" ]]; then
+            build=$(git show "v$RELEASED:$plist" | plutil -extract CFBundleVersion raw -)
+            sed -i '' -E "s|(<key>CFBundleShortVersionString</key><string>)[^<]*|\1$VERSION|; s|(<key>CFBundleVersion</key><string>)[^<]*|\1$((build + 1))|" "$plist"
+            [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$VERSION" ]]
+            [[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$((build + 1))" ]]
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore(release): version $VERSION"
           fi
 
       # A keychain of its own, deleted at the end, holds the certificate and the
@@ -140,7 +157,7 @@ jobs:
           {
             echo "## What's new"
             echo
-            cat "docs/releases/$VERSION.md"
+            cat "$RUNNER_TEMP/whats-new.md"
             cat <<NOTES
 
           ## Install
@@ -161,7 +178,9 @@ jobs:
           SmallKnock is an independent project. It is not made, endorsed or supported by Anthropic.
           NOTES
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "v$VERSION" "$dmg" --target "$GITHUB_SHA" --title "SmallKnock $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          # Forced because an earlier run may have pushed the tag and then failed to publish.
+          git push --force origin "HEAD:refs/tags/v$VERSION"
+          gh release create "v$VERSION" "$dmg" --verify-tag --title "SmallKnock $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
 
       - name: Delete the credentials
         if: always()
@@ -200,4 +219,33 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "feat(smallknock): SmallKnock $VERSION"
+          git push origin HEAD:main
+
+  # The release commit goes back to `main` with a deploy key, the one exception to
+  # "pull requests only" there. If something else merged meanwhile, it goes on top.
+  main:
+    name: Version on main
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.MAIN_DEPLOY_KEY }}
+
+      - name: Merge the release commit
+        run: |
+          if git merge-base --is-ancestor "v$VERSION" HEAD; then
+            echo "main already has v$VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --ff-only "v$VERSION" || git cherry-pick "v$VERSION"
           git push origin HEAD:main

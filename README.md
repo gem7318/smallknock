@@ -4,7 +4,7 @@ A Mac menu bar app that shows every open Claude Code question on this Mac and le
 
 SmallKnock is an independent project. It is not made, endorsed or supported by Anthropic.
 
-#### See [the documentation](https://claude.ai/artifact/MRZgeMsfSf6cnmy8iD6zBZ#overview) for more detail.
+#### See the [SmallKnock documentation](https://claude.ai/artifact/MRZgeMsfSf6cnmy8iD6zBZ#overview) for more detail.
 
 ![SmallKnock demo: a question pops up, opens into a card, shows its shortcuts and is answered by key](docs/images/demo.gif)
 

@@ -22,6 +22,12 @@ open -a SmallKnock
 - `brew upgrade --cask smallknock` updates it. `brew uninstall --cask smallknock` quits it and takes the hooks and that line out again.
 - Without Homebrew, download the DMG from [Releases](https://github.com/gem7318/smallknock/releases/latest), drag SmallKnock to Applications, then run `/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link`, `smallknock hooks install` and `open -a SmallKnock`.
 
+## Uninstall
+
+```
+brew uninstall --cask smallknock
+```
+
 ## How it works
 
 - A Claude Code session asks you something, and a small pop-up appears at the top right.

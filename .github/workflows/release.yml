@@ -1,0 +1,251 @@
+name: Release
+
+# Merging a change to the app releases it. Every push to `main` asks bin/next-version.sh
+# what merged since the last release. Nothing to release: the run stops there.
+# Otherwise the titles of the merged pull requests give the new version and "What's new".
+#
+# The app is built with that version, signed, notarized and stapled by bin/make-dmg.sh,
+# tagged and published as the GitHub release. Then the cask in gem7318/homebrew-tap and
+# the version on `main` both move to it.
+#
+# The push to `main` starts this workflow once more. It finds nothing new and stops.
+#
+# The secrets live in the `release` environment, which only `main` can use, so no
+# pull request can read them. How to make each one: docs/releasing.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: New version?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      released: ${{ steps.version.outputs.released }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out the next version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh release view --json tagName --jq '.tagName | ltrimstr("v")')
+          version=$(bin/next-version.sh "$released" "$RUNNER_TEMP/whats-new.md")
+          echo "released=$released" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ -z "$version" ]]; then
+            echo "Nothing to release has merged since v$released." >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "Releasing v$version after v$released."; echo; cat "$RUNNER_TEMP/whats-new.md"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  release:
+    name: Release
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: macos-26
+    # bin/make-dmg.sh waits on Apple twice, for the app and for the DMG.
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+    env:
+      RELEASED: ${{ needs.check.outputs.released }}
+      VERSION: ${{ needs.check.outputs.version }}
+    outputs:
+      sha256: ${{ steps.publish.outputs.sha256 }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check secrets
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+          MAIN_DEPLOY_KEY: ${{ secrets.MAIN_DEPLOY_KEY }}
+        run: |
+          missing=()
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID TAP_DEPLOY_KEY MAIN_DEPLOY_KEY; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing from the release environment: ${missing[*]}. See docs/releasing.md."
+            exit 1
+          fi
+
+      # Committed here so the tag holds exactly what was built. A version raised by hand
+      # in a pull request is already in place and needs no commit.
+      - name: Set the version
+        run: |
+          bin/next-version.sh "$RELEASED" "$RUNNER_TEMP/whats-new.md"
+          plist=Resources/Info.plist
+          if [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" != "$VERSION" ]]; then
+            build=$(git show "v$RELEASED:$plist" | plutil -extract CFBundleVersion raw -)
+            sed -i '' -E "s|(<key>CFBundleShortVersionString</key><string>)[^<]*|\1$VERSION|; s|(<key>CFBundleVersion</key><string>)[^<]*|\1$((build + 1))|" "$plist"
+            [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$VERSION" ]]
+            [[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$((build + 1))" ]]
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore(release): version $VERSION"
+          fi
+
+      # A keychain of its own, deleted at the end, holds the certificate and the
+      # notarization key. bin/make-dmg.sh finds both there as it does on a Mac.
+      - name: Import signing and notarization credentials
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          # The .p12 holds no intermediate, and codesign needs the whole chain up to Apple's root.
+          curl -fsS --retry 3 https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/intermediate.cer"
+          echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $RUNNER_TEMP/intermediate.cer" | shasum -a 256 -c -
+          security import "$RUNNER_TEMP/intermediate.cer" -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          security default-keychain -d user -s "$keychain"
+          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Developer ID Application"; then
+            echo "::error::The runner does not accept the Developer ID certificate. See docs/releasing.md."
+            exit 1
+          fi
+          printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool store-credentials smallknock --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --keychain "$keychain"
+
+      - name: Build, sign, notarize and staple
+        run: bin/make-dmg.sh
+
+      - name: Publish the release
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg="dist/SmallKnock-$VERSION.dmg"
+          sha=$(shasum -a 256 "$dmg" | awk '{print $1}')
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "## What's new"
+            echo
+            cat "$RUNNER_TEMP/whats-new.md"
+            cat <<NOTES
+
+          ## Install
+
+          \`\`\`bash
+          brew install --cask gem7318/tap/smallknock
+          smallknock hooks install
+          open -a SmallKnock
+          \`\`\`
+
+          - Needs macOS 15 or later. Already installed with Homebrew: \`brew upgrade --cask smallknock\`.
+          - Without Homebrew: download \`SmallKnock-$VERSION.dmg\` below, drag SmallKnock to Applications, then run \`/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link\`, \`smallknock hooks install\` and \`open -a SmallKnock\`.
+          - The app is signed with a Developer ID and notarized by Apple.
+          - SHA-256 of the DMG: \`$sha\`
+
+          Guide: https://claude.ai/artifact/MRZgeMsfSf6cnmy8iD6zBZ
+
+          SmallKnock is an independent project. It is not made, endorsed or supported by Anthropic.
+          NOTES
+          } > "$RUNNER_TEMP/notes.md"
+          # Forced because an earlier run may have pushed the tag and then failed to publish.
+          git push --force origin "HEAD:refs/tags/v$VERSION"
+          gh release create "v$VERSION" "$dmg" --verify-tag --title "SmallKnock $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Delete the credentials
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary.p8"
+          [[ -z "${KEYCHAIN:-}" || ! -e "$KEYCHAIN" ]] || security delete-keychain "$KEYCHAIN"
+
+  # Its own job, so "Re-run failed jobs" can repeat it without building a second DMG.
+  cask:
+    name: Homebrew cask
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      SHA256: ${{ needs.release.outputs.sha256 }}
+    steps:
+      - name: Checkout the tap
+        uses: actions/checkout@v7
+        with:
+          repository: gem7318/homebrew-tap
+          ref: main
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+
+      - name: Move the cask to this version
+        run: |
+          cask=Casks/smallknock.rb
+          sed -i -E "s/^  version \".*\"$/  version \"$VERSION\"/; s/^  sha256 \".*\"$/  sha256 \"$SHA256\"/" "$cask"
+          grep -qxF "  version \"$VERSION\"" "$cask"
+          grep -qxF "  sha256 \"$SHA256\"" "$cask"
+          if git diff --quiet; then
+            echo "The cask is already at $VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "feat(smallknock): SmallKnock $VERSION"
+          git push origin HEAD:main
+
+  # The release commit goes back to `main` with a deploy key, the one exception to
+  # "pull requests only" there. If something else merged meanwhile, it goes on top.
+  main:
+    name: Version on main
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.MAIN_DEPLOY_KEY }}
+
+      - name: Merge the release commit
+        run: |
+          if git merge-base --is-ancestor "v$VERSION" HEAD; then
+            echo "main already has v$VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --ff-only "v$VERSION" || git cherry-pick "v$VERSION"
+          git push origin HEAD:main

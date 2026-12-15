@@ -97,6 +97,15 @@ bin/check-docs.sh
 
 ### Release
 
+Merging a change to the app releases it. You never edit the version by hand.
+
+- The pull request title picks the number: `fix` takes 0.1.3 to 0.1.4, `feat` to 0.2.0. The titles also become the release's "What's new".
+- `.github/workflows/release.yml` then builds, signs, notarizes and publishes the release, and moves the Homebrew cask and the version on `main` to it.
+- Other types (`docs`, `chore`, `ci`, `test`, `build`, `refactor`) release nothing, and neither does a `fix` that does not reach the app.
+- The secrets it needs, and what to do when it fails: [docs/releasing.md](docs/releasing.md).
+
+To build a release DMG on your own Mac instead:
+
 ```bash
 bin/make-dmg.sh
 ```

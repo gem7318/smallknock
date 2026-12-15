@@ -1,31 +1,76 @@
 name: Release
 
-# Pushing a tag v<version> releases that version: a universal app signed with the
-# Developer ID certificate, packed in a DMG that is notarized and stapled, published
-# as the GitHub release, then the Homebrew cask in gem7318/homebrew-tap moves to it.
+# Merging a version bump releases it. Every push to `main` compares the version in
+# Resources/Info.plist with the published releases, and stops there when v<version>
+# is already out, so an ordinary merge publishes nothing.
 #
-# The tag must be annotated: its message becomes the release's "What's new".
-#   git tag -a v0.1.3 -F whats-new.md && git push origin v0.1.3
-# The secrets it reads, and how to make each one: docs/releasing.md.
+# A new version is built as a universal app, signed, notarized and stapled by
+# bin/make-dmg.sh, tagged and published as the GitHub release, and then the cask in
+# gem7318/homebrew-tap moves to it. "What's new" is docs/releases/<version>.md.
+#
+# The secrets live in the `release` environment, which only `main` can use, so no
+# pull request can read them. How to make each one: docs/releasing.md.
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  check:
+    name: New version?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # Lists the releases rather than looking one up, so an API error fails the
+      # job instead of reading as "not released yet".
+      - name: Compare with the published releases
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
+          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if grep -qxF "v$version" <<< "$released"; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released. Nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ ! -s "docs/releases/$version.md" ]]; then
+            echo "::error::$version is a new version but docs/releases/$version.md is missing. Add its What's new there."
+            exit 1
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version." >> "$GITHUB_STEP_SUMMARY"
+
   release:
     name: Release
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: macos-26
-    timeout-minutes: 45
+    # bin/make-dmg.sh waits on Apple twice, for the app and for the DMG.
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: write
     env:
-      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.check.outputs.version }}
+    outputs:
+      sha256: ${{ steps.publish.outputs.sha256 }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -37,31 +82,16 @@ jobs:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
         run: |
           missing=()
-          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID TAP_TOKEN; do
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID TAP_DEPLOY_KEY; do
             [[ -n "${!name}" ]] || missing+=("$name")
           done
           if (( ${#missing[@]} )); then
-            echo "::error::Missing secrets: ${missing[*]}. See docs/releasing.md."
+            echo "::error::Missing from the release environment: ${missing[*]}. See docs/releasing.md."
             exit 1
           fi
-
-      # The checkout leaves the tag lightweight; fetch it again to read its message.
-      - name: Check the tag
-        run: |
-          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
-          if [[ "v$version" != "$TAG" ]]; then
-            echo "::error::Tag $TAG does not match Resources/Info.plist version $version."
-            exit 1
-          fi
-          if [[ "$(git cat-file -t "$TAG")" != tag ]]; then
-            echo "::error::$TAG is not annotated. Tag with notes: git tag -a $TAG -F whats-new.md"
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       # A keychain of its own, deleted at the end, holds the certificate and the
       # notarization key. bin/make-dmg.sh finds both there as it does on a Mac.
@@ -74,37 +104,37 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           keychain="$RUNNER_TEMP/release.keychain-db"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           password=$(uuidgen)
           security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
           security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/developer-id.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
           security default-keychain -d user -s "$keychain"
           printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
           xcrun notarytool store-credentials smallknock --key "$RUNNER_TEMP/notary.p8" \
             --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --keychain "$keychain"
-          rm "$RUNNER_TEMP/notary.p8"
-          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
       - name: Build, sign, notarize and staple
         run: bin/make-dmg.sh
 
       - name: Publish the release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           dmg="dist/SmallKnock-$VERSION.dmg"
           sha=$(shasum -a 256 "$dmg" | awk '{print $1}')
-          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           {
             echo "## What's new"
             echo
-            git tag -l --format='%(contents)' "$TAG" | sed '/-----BEGIN PGP SIGNATURE-----/,$d'
+            cat "docs/releases/$VERSION.md"
             cat <<NOTES
+
           ## Install
 
           \`\`\`bash
@@ -123,23 +153,43 @@ jobs:
           SmallKnock is an independent project. It is not made, endorsed or supported by Anthropic.
           NOTES
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" "$dmg" --verify-tag --title "SmallKnock $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$dmg" --target "$GITHUB_SHA" --title "SmallKnock $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
 
-      - name: Move the Homebrew cask to this version
-        env:
-          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+      - name: Delete the credentials
+        if: always()
         run: |
-          tap="$RUNNER_TEMP/homebrew-tap"
-          git clone --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/gem7318/homebrew-tap.git" "$tap"
-          cd "$tap"
-          sed -i '' -E "s/^  version \".*\"$/  version \"$VERSION\"/; s/^  sha256 \".*\"$/  sha256 \"$SHA\"/" Casks/smallknock.rb
-          grep -q "^  version \"$VERSION\"$" Casks/smallknock.rb && grep -q "^  sha256 \"$SHA\"$" Casks/smallknock.rb
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary.p8"
+          [[ -z "${KEYCHAIN:-}" || ! -e "$KEYCHAIN" ]] || security delete-keychain "$KEYCHAIN"
+
+  # Its own job, so "Re-run failed jobs" can repeat it without building a second DMG.
+  cask:
+    name: Homebrew cask
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      SHA256: ${{ needs.release.outputs.sha256 }}
+    steps:
+      - name: Checkout the tap
+        uses: actions/checkout@v7
+        with:
+          repository: gem7318/homebrew-tap
+          ref: main
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+
+      - name: Move the cask to this version
+        run: |
+          cask=Casks/smallknock.rb
+          sed -i -E "s/^  version \".*\"$/  version \"$VERSION\"/; s/^  sha256 \".*\"$/  sha256 \"$SHA256\"/" "$cask"
+          grep -qxF "  version \"$VERSION\"" "$cask"
+          grep -qxF "  sha256 \"$SHA256\"" "$cask"
+          if git diff --quiet; then
+            echo "The cask is already at $VERSION."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "feat(smallknock): SmallKnock $VERSION"
           git push origin HEAD:main
-
-      - name: Delete the keychain
-        if: always()
-        run: |
-          [[ -z "${KEYCHAIN:-}" ]] || security delete-keychain "$KEYCHAIN"

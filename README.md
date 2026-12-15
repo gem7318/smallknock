@@ -97,13 +97,13 @@ bin/check-docs.sh
 
 ### Release
 
-Bump `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist` in a pull request, merge it, then push an annotated tag from `main`. Its message is the release's "What's new":
+Merging a version bump releases it. In one pull request:
 
-```bash
-git tag -a v0.1.3 -F whats-new.md && git push origin v0.1.3
-```
+1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`.
+2. Write what changed in `docs/releases/<version>.md`. It becomes the release's "What's new".
 
-- `.github/workflows/release.yml` then builds, signs, notarizes and publishes the release, and moves the Homebrew cask to it. The secrets it needs: [docs/releasing.md](docs/releasing.md).
+- On merge, `.github/workflows/release.yml` builds, signs, notarizes, tags and publishes the release, and moves the Homebrew cask to it. A merge that leaves the version alone publishes nothing.
+- The secrets it needs, and what to do when it fails: [docs/releasing.md](docs/releasing.md).
 
 To build a release DMG on your own Mac instead:
 

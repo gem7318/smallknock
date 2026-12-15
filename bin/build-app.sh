@@ -17,7 +17,7 @@ cp "$BIN/Smallknock" "$BIN/smallknock-hook" "$BIN/smallknock-cli" "$APP/Contents
 # every control draws in the macOS 15 style. The minimum comes from the build, so it follows Package.swift.
 MINOS=$(vtool -show-build "$BIN/Smallknock" | awk '/minos/ {print $2; exit}')
 [[ -n "$MINOS" ]] || { echo "Could not read the minimum macOS version from the build" >&2; exit 1; }
-SDK=$(xcrun --show-sdk-version)
+SDK=$(xcrun --sdk macosx --show-sdk-version)
 vtool -set-build-version macos "$MINOS" "$SDK" -replace \
     -output "$APP/Contents/MacOS/Smallknock" "$APP/Contents/MacOS/Smallknock"
 cp Resources/Info.plist "$APP/Contents/Info.plist"

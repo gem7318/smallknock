@@ -1,5 +1,7 @@
 #!/bin/zsh
-# Builds a universal SmallKnock.app, signs it with a Developer ID, packs it in a DMG, notarizes and staples it.
+# Builds a universal SmallKnock.app, signs it with a Developer ID, notarizes and staples it, packs it in a DMG, then
+# notarizes and staples that too. The app needs a ticket of its own: Homebrew and drag-to-install copy it out of the
+# DMG, and without its own ticket macOS has to look one up with Apple online the first time the app opens.
 #
 #   bin/make-dmg.sh                 signed, notarized dist/SmallKnock-<version>.dmg
 #   bin/make-dmg.sh --unsigned      ad-hoc signed, no notarization: checks the packaging only
@@ -32,6 +34,10 @@ else
     codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP/Contents/MacOS/smallknock-cli"
     codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP"
     codesign --verify --strict --deep "$APP"
+    # notarytool takes a zip, not a bare app. The ticket is stapled to the app itself, before it goes in the DMG.
+    ditto -c -k --keepParent "$APP" "$STAGE/SmallKnock.zip"
+    xcrun notarytool submit "$STAGE/SmallKnock.zip" --keychain-profile "$PROFILE" --wait
+    xcrun stapler staple "$APP"
 fi
 
 ln -s /Applications "$STAGE/root/Applications"
@@ -45,5 +51,5 @@ fi
 codesign --force --timestamp --sign "$IDENTITY" "$OUT"
 xcrun notarytool submit "$OUT" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$OUT"
-spctl --assess --type open --context context:primary-signature --verbose "$OUT"
+bin/check-dmg.sh "$OUT"
 echo "Built $OUT"

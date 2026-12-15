@@ -28,7 +28,7 @@ Replace one with `gh secret set <name> --env release --repo gem7318/smallknock`.
 
 - **Certificate.** In Keychain Access, open My Certificates, right-click "Developer ID Application: ..." and choose Export to save a `.p12` with a new password. Then `base64 -i developer-id.p12 | gh secret set DEVELOPER_ID_P12 --env release --repo gem7318/smallknock`.
 - **Notarization key.** In App Store Connect, open Users and Access, Integrations, App Store Connect API, and generate a team key with the Developer role. Apple offers the `.p8` once, so keep a copy somewhere safe.
-- **Deploy keys.** One for each repo. For the tap, make a pair with `ssh-keygen -t ed25519 -N '' -f tap-key`, add `tap-key.pub` to gem7318/homebrew-tap with `gh repo deploy-key add tap-key.pub --allow-write`, store `tap-key` as the secret, then delete both files. Do the same on gem7318/smallknock for `MAIN_DEPLOY_KEY`.
+- **Deploy keys.** One for each repo. For the tap, make a pair with `ssh-keygen -t ed25519 -N '' -f tap-key`, add `tap-key.pub` to gem7318/homebrew-tap with `gh repo deploy-key add tap-key.pub --allow-write`, store `tap-key` as the secret, then delete both files. Do the same on gem7318/smallknock for `MAIN_DEPLOY_KEY`. The ruleset on `main` asks everyone for a pull request with a passing `CI Result`, and exempts deploy keys, so never give this repo another key that can write.
 
 ## If a release fails
 

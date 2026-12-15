@@ -786,8 +786,7 @@ private struct BubbleContent: View {
                 .accessibilityLabel("Open list of \(store.openAsks.count) questions")
             }
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .buttonStyle(HintButtonStyle())
         .fixedSize()
     }
 }
@@ -898,6 +897,29 @@ private struct GlyphButtonStyle: ButtonStyle {
             .background(.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.1 : 0), in: Circle())
             .contentShape(Circle())
             .onHover { isHovered = $0 }
+    }
+}
+
+/// A key and what it does, as a button: under the cursor the words come forward on a soft backing, so the
+/// shortcut reads as something to click too. The backing sits in the row's gaps, so nothing moves.
+private struct HintButtonStyle: ButtonStyle {
+    private let isHoveredState = State<Bool>(initialValue: false)
+    private var isHovered: Bool {
+        get { isHoveredState.wrappedValue }
+        nonmutating set { isHoveredState.wrappedValue = newValue }
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous).inset(by: -4)
+        let isLit = isHovered || configuration.isPressed
+        configuration.label
+            .foregroundStyle(isLit ? .primary : .secondary)
+            .background(.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.1 : 0), in: shape)
+            .contentShape(shape)
+            .onHover { isHovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isLit)
     }
 }
 

@@ -917,13 +917,15 @@ private struct HintButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous).inset(by: -4)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let isLit = isHovered || configuration.isPressed
         configuration.label
             .foregroundStyle(isLit ? .primary : .secondary)
+            .padding(4)
             .background(.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.1 : 0), in: shape)
             .contentShape(shape)
             .onHover { isHovered = $0 }
+            .padding(-4)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isLit)
     }
 }

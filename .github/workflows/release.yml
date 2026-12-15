@@ -1,7 +1,7 @@
 name: Release
 
 # Merging a change to the app releases it. Every push to `main` asks bin/next-version.sh
-# what merged since the last release. Nothing that reaches the app: the run stops there.
+# what merged since the last release. Nothing to release: the run stops there.
 # Otherwise the titles of the merged pull requests give the new version and "What's new".
 #
 # The app is built with that version, signed, notarized and stapled by bin/make-dmg.sh,
@@ -49,7 +49,7 @@ jobs:
           echo "released=$released" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ -z "$version" ]]; then
-            echo "Nothing that reaches the app has merged since v$released." >> "$GITHUB_STEP_SUMMARY"
+            echo "Nothing to release has merged since v$released." >> "$GITHUB_STEP_SUMMARY"
           else
             { echo "Releasing v$version after v$released."; echo; cat "$RUNNER_TEMP/whats-new.md"; } >> "$GITHUB_STEP_SUMMARY"
           fi

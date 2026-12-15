@@ -4,7 +4,8 @@
 #
 #   bin/next-version.sh <released version> <notes file>
 #
-# The titles of the merged pull requests decide: `feat` raises the middle number, anything else the last one. A
+# The titles of the merged pull requests decide: `feat` raises the middle number and `fix` the last one. Types that
+# change nothing for the people using the app (docs, chore, ci, test, build, refactor, style) release nothing. A
 # breaking change (`!` or BREAKING CHANGE) raises the first, or the middle one while the version is still 0.x.
 # A version raised by hand in Resources/Info.plist wins. Needs the full git history and tags.
 set -euo pipefail
@@ -20,12 +21,12 @@ level=""
 while read -r commit; do
     subject=$(git log -1 --format=%s "$commit")
     body=$(git log -1 --format=%b "$commit")
-    [[ "$subject" == "chore(release): version "* ]] && continue
     type="" breaking=""
     if [[ "$subject" =~ ^([a-z]+)(\([^\)]*\))?(!?):\ *(.+)$ ]]; then
         type=${BASH_REMATCH[1]} breaking=${BASH_REMATCH[3]} subject=${BASH_REMATCH[4]}
     fi
     grep -qE '^BREAKING[ -]CHANGE' <<< "$body" && breaking="!"
+    if [[ -z "$breaking" && "$type" =~ ^(docs|chore|ci|test|build|refactor|style)$ ]]; then continue; fi
     if [[ -n "$breaking" ]]; then level=breaking
     elif [[ "$type" == feat && "$level" != breaking ]]; then level=feat
     else level=${level:-patch}

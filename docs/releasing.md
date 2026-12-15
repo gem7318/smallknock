@@ -2,8 +2,8 @@
 
 Merging a change to the app releases it. `.github/workflows/release.yml` runs on every push to `main`:
 
-1. `bin/next-version.sh` looks at what merged since the last release. If none of it reaches the app, the run stops.
-2. The pull request titles give the version. `feat` raises the middle number and anything else the last one. A breaking change (`feat!:`, or `BREAKING CHANGE` in the body) raises the first, or the middle one while the version is still 0.x. The titles also become the release's "What's new", so write them for the people who use the app.
+1. `bin/next-version.sh` looks at what merged since the last release. A merge counts when it changes the app and its type is not `docs`, `chore`, `ci`, `test`, `build`, `refactor` or `style`. If none counts, the run stops.
+2. The pull request titles give the version. `fix` raises the last number and `feat` the middle one. A breaking change (`feat!:`, or `BREAKING CHANGE` in the body) raises the first, or the middle one while the version is still 0.x. The titles also become the release's "What's new", so write them for the people who use the app.
 3. `bin/make-dmg.sh` builds the app with that version, signed with the Developer ID certificate and notarized by Apple.
 4. The release commit is tagged `v<version>` and published as the GitHub release, with the DMG.
 5. The new version and SHA-256 go to `Casks/smallknock.rb` in [gem7318/homebrew-tap](https://github.com/gem7318/homebrew-tap), and the release commit goes back to `main`.

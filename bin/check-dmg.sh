@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Checks a release DMG the way a Mac that cannot reach Apple would need it: the DMG and the SmallKnock.app inside
-# it each carry their own stapled notarization ticket, and Gatekeeper accepts both. Fails if any of that is missing.
+# Checks a release DMG: the DMG and the SmallKnock.app inside it each carry their own stapled notarization ticket,
+# and Gatekeeper accepts both. Fails if any of that is missing.
 #
 #   bin/check-dmg.sh dist/SmallKnock-<version>.dmg
 set -euo pipefail

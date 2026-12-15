@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds a universal SmallKnock.app, signs it with a Developer ID, notarizes and staples it, packs it in a DMG, then
 # notarizes and staples that too. The app needs a ticket of its own: Homebrew and drag-to-install copy it out of the
-# DMG, and a Mac that cannot reach Apple at first open blocks an app without one.
+# DMG, and without its own ticket macOS has to look one up with Apple online the first time the app opens.
 #
 #   bin/make-dmg.sh                 signed, notarized dist/SmallKnock-<version>.dmg
 #   bin/make-dmg.sh --unsigned      ad-hoc signed, no notarization: checks the packaging only

@@ -63,7 +63,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
     public static let shortcutModifiers = ["⌃⌥", "⌃⌥⇧", "⌃⌥⌘"]
     /// A timed silence runs from a minute to a week.
     public static let silenceRange = 60.0 ... 7 * 24 * 3600.0
-    public static let defaultMutedApps = ["com.anthropic.claudefordesktop"]
+    public static let defaultIsLandscape = true
+    public static let defaultMutedApps: [String] = []
 
     public var defaultsKey: String {
         switch self {
@@ -250,7 +251,8 @@ public enum ConfigKey: String, CaseIterable, Sendable {
         case .width:
             return (stored as? NSNumber).map { .number($0.doubleValue) } ?? .unset
         case .layout:
-            return .text((stored as? NSNumber)?.boolValue == true ? "landscape" : "portrait")
+            let isLandscape = (stored as? NSNumber)?.boolValue ?? Self.defaultIsLandscape
+            return .text(isLandscape ? "landscape" : "portrait")
         case .silenced:
             let on = (stored as? NSNumber)?.boolValue ?? false
             if on, let until = store.object(forKey: "silencedUntil") as? Date, until > now {

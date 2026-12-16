@@ -92,9 +92,9 @@ struct ConfigCommandTests {
 
     @Test func unsetValuesReadAsTheAppsDefaults() {
         let store = MemoryConfigStore()
-        #expect(ConfigKey.mutedApps.read(from: store) == .list(["com.anthropic.claudefordesktop"]))
+        #expect(ConfigKey.mutedApps.read(from: store) == .list([]))
         #expect(ConfigKey.questionKeysUseControl.read(from: store) == .bool(true))
-        #expect(ConfigKey.layout.read(from: store) == .text("portrait"))
+        #expect(ConfigKey.layout.read(from: store) == .text("landscape"))
         #expect(ConfigKey.shortcutModifier.read(from: store) == .text("⌃⌥"))
     }
 
@@ -134,7 +134,7 @@ struct ConfigCommandTests {
         #expect(reader.printed.output == "480")
         #expect(reader.run("config", "list") == 0)
         #expect(!reader.printed.output.contains("max-height"))
-        #expect(reader.printed.output.contains("muted-apps = com.anthropic.claudefordesktop"))
+        #expect(reader.printed.output.contains("muted-apps = none"))
     }
 
     @Test func invalidSettingsAreRefusedWithoutWriting() {
@@ -239,6 +239,9 @@ struct ConfigCommandTests {
         #expect(reply.messages[0]["ok"] as? Bool == true)
         #expect(store.panelWidth == 960)
         #expect(changes > 0)
+        store.control(["ctl": "config", "op": "set", "key": "layout", "value": "portrait"], connection: reply)
+        #expect(!store.isLandscape)
+        #expect(store.panelWidth == Look.width)
         store.control(["ctl": "config", "op": "set", "key": "layout", "value": "landscape"], connection: reply)
         #expect(store.isLandscape)
         #expect(store.panelWidth == Look.width * 1.5)
@@ -265,7 +268,7 @@ struct ConfigCommandTests {
         store.control(["ctl": "config", "op": "frobnicate"], connection: reply)
         #expect(reply.messages.count == 4)
         #expect(reply.messages.allSatisfy { $0["ok"] as? Bool == false })
-        #expect(store.panelWidth == Look.width)
+        #expect(store.panelWidth == Look.width * 1.5)
     }
 
     @MainActor
@@ -275,7 +278,8 @@ struct ConfigCommandTests {
         store.control(["ctl": "config", "op": "list"], connection: reply)
         let values = try #require(reply.messages.first?["values"] as? [String: Any])
         #expect(Set(values.keys) == Set(ConfigKey.allCases.map(\.rawValue)))
-        #expect(values["width"] as? Double == 400)
-        #expect(values["layout"] as? String == "portrait")
+        #expect(values["width"] as? Double == 600)
+        #expect(values["layout"] as? String == "landscape")
+        #expect(values["muted-apps"] as? [String] == [])
     }
 }

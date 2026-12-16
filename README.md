@@ -21,8 +21,18 @@ open -a SmallKnock
 - `hooks install` connects Claude Code to the app. Your other settings are kept, and a backup is saved beside the file.
 - It then offers to add one line to `~/.claude/CLAUDE.md` that asks sessions to put their questions to you with `AskUserQuestion`. Say yes: only an answer to that tool counts as yours ([why](docs/adr/0002-sessions-are-told-to-ask-with-askuserquestion.md)).
 - `open -a SmallKnock` starts the app, and its icon appears in the menu bar.
-- `brew upgrade --cask smallknock` updates it. `brew uninstall --cask smallknock` quits it and takes the hooks and that line out again.
+- `brew uninstall --cask smallknock` quits it and takes the hooks and that line out again.
 - Without Homebrew, download the DMG from [Releases](https://github.com/gem7318/smallknock/releases/latest), drag SmallKnock to Applications, then run `/Applications/SmallKnock.app/Contents/MacOS/smallknock-cli link`, `smallknock hooks install` and `open -a SmallKnock`.
+
+## Update
+
+```bash
+brew update
+brew upgrade --cask smallknock
+```
+
+- If SmallKnock is running, Homebrew quits it and opens the new version. Your settings and hooks stay.
+- Without Homebrew, quit SmallKnock, download the latest DMG from [Releases](https://github.com/gem7318/smallknock/releases/latest) and drag it to Applications over the old one, then run `open -a SmallKnock`.
 
 ## Uninstall
 

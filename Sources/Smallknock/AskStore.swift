@@ -27,10 +27,10 @@ final class AskStore {
         self.now = now
         silenced = defaults.bool(forKey: "silenced")
         silencedUntil = defaults.object(forKey: "silencedUntil") as? Date
-        mutedApps = defaults.stringArray(forKey: "mutedApps") ?? ["com.anthropic.claudefordesktop"]
+        mutedApps = defaults.stringArray(forKey: "mutedApps") ?? ConfigKey.defaultMutedApps
         shortcutModifier = ShortcutModifier.all.first { $0.id == defaults.string(forKey: "shortcutModifier") }
             ?? ShortcutModifier.all[0]
-        isLandscape = defaults.bool(forKey: "isLandscape")
+        isLandscape = defaults.object(forKey: "isLandscape") as? Bool ?? ConfigKey.defaultIsLandscape
         rememberedPanelWidth = defaults.object(forKey: "panelWidth") as? CGFloat
         defaults.removeObject(forKey: "panelMaxHeight")
         if let parts = defaults.string(forKey: "panelTopLeft")?.split(separator: ","),
